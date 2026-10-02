@@ -666,3 +666,181 @@ test("session snapshot never returns passport details", async () => {
   assert.doesNotMatch(serialised, /passport/i);
   setStripeFactoryForTests(null);
 });
+
+function recordingD1() {
+  const base = createMemoryD1();
+  const statements: string[] = [];
+  const db = new Proxy(base, {
+    get(target, key) {
+      if (key === "prepare") {
+        return (query: string) => {
+          statements.push(query);
+          return target.prepare(query);
+        };
+      }
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return { db, statements };
+}
+
+test("malformed or empty checkout requests return controlled errors before any database or Stripe work", async () => {
+  const mock = mockStripe();
+  const { db, statements } = recordingD1();
+  const env = createTestEnv({ DB: db });
+  const valid = payload("sess-shape", { adults: 2, children: 0, infants: 0 }, 17600);
+  const rawBody = (body: string) =>
+    new Request("http://bookings.test/api/bookings/checkout", {
+      method: "POST",
+      headers: { "content-type": "application/json", Origin: "http://localhost:3000" },
+      body,
+    });
+
+  const cases: Array<[string, Request, string]> = [
+    ["empty object", jsonReq("http://bookings.test/api/bookings/checkout", {}), "productId"],
+    ["empty body", rawBody(""), "body"],
+    ["invalid JSON", rawBody("{not json"), "body"],
+    ["JSON null", rawBody("null"), "body"],
+    ["JSON array", rawBody("[]"), "body"],
+    ["JSON string", rawBody('"hello"'), "body"],
+    ["productId not a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, productId: 42 }), "productId"],
+    ["missing bookingSessionId", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, bookingSessionId: undefined }), "bookingSessionId"],
+    ["missing customer", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, customer: undefined }), "customer"],
+    ["customer name not a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, customer: { ...valid.customer, name: 7 } }), "customer.name"],
+    ["missing customer phone", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, customer: { name: "A B", email: "a@b.co" } }), "customer.phone"],
+    ["missing cruise", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, cruise: null }), "cruise"],
+    ["cruise ship missing", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, cruise: { date: "2026-06-15" } }), "cruise.shipName"],
+    ["guests as strings", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: "2", children: 0, infants: 0 } }), "guests.adults"],
+    ["fractional guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: 1.5, children: 0, infants: 0 } }), "guests.adults"],
+    ["negative guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: -1, children: 0, infants: 0 } }), "guests.adults"],
+    ["passengers not an array", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: "nope" }), "passengers"],
+    ["passenger missing passport field", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: [{ fullName: "A B" }] }), "passengers.0.passportNumber"],
+    ["total as a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, clientDisplayedTotalCents: "17600" }), "clientDisplayedTotalCents"],
+  ];
+
+  for (const [label, request, field] of cases) {
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 400, label);
+    const data = await response.json();
+    assert.equal(data.ok, false, label);
+    assert.equal(data.code, "INVALID_BODY", label);
+    assert.equal(data.field, field, label);
+  }
+
+  const oversized = await worker.fetch(rawBody(JSON.stringify({ ...valid, padding: "x".repeat(150_000) })), env);
+  assert.equal(oversized.status, 413);
+  assert.equal((await oversized.json()).code, "INVALID_BODY");
+
+  assert.deepEqual(statements, [], "no SQL may run for a malformed request");
+  assert.equal(mock.created(), 0, "no Stripe Checkout Session may be created");
+
+  const ok = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", valid), env);
+  const okJson = await ok.json();
+  assert.equal(okJson.ok, true);
+  assert.equal(mock.created(), 1);
+  setStripeFactoryForTests(null);
+});
+
+test("an unexpected Worker exception returns a controlled JSON error with CORS headers", async () => {
+  mockStripe();
+  const failingDb = new Proxy(createMemoryD1(), {
+    get(target, key) {
+      if (key === "prepare") {
+        return () => {
+          throw new Error("D1 unavailable");
+        };
+      }
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const env = createTestEnv({ DB: failingDb });
+  const response = await worker.fetch(
+    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-db-down"), { Origin: "http://localhost:3000" }),
+    env,
+  );
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:3000");
+  const data = await response.json();
+  assert.deepEqual(data, { ok: false, code: "INTERNAL", message: "Something went wrong. Please try again." });
+  setStripeFactoryForTests(null);
+});
+
+const SESSION_RESPONSE_KEYS = [
+  "amountTotal",
+  "bookingFinalised",
+  "cruiseDate",
+  "currency",
+  "guestCount",
+  "ok",
+  "paymentStatus",
+  "payment_status",
+  "productId",
+  "productName",
+  "reference",
+  "sessionId",
+  "sessionStatus",
+  "shipName",
+  "status",
+  "stripePaid",
+];
+
+test("public booking-status response carries booking details for the success page but no customer personal data", async () => {
+  mockStripe();
+  const env = createTestEnv({ STRIPE_WEBHOOK_SECRET: "whsec_mock" });
+  const body = payload("sess-status-pii", { adults: 2, children: 0, infants: 0 }, 17600);
+  const created = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
+  const createdJson = await created.json();
+  const event = {
+    id: "evt_status_pii",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: createdJson.sessionId,
+        payment_status: "paid",
+        payment_intent: "pi_test_status",
+        client_reference_id: createdJson.reference,
+        metadata: { booking_ref: createdJson.reference },
+        customer_details: { name: "Card Holder", email: "card@example.com", phone: "+34600000000" },
+      },
+    },
+  };
+  const webhook = await worker.fetch(
+    new Request("http://bookings.test/api/stripe/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": "test", "content-type": "application/json" },
+      body: JSON.stringify(event),
+    }),
+    env,
+  );
+  assert.equal((await webhook.json()).ok, true);
+
+  const lookups = [
+    `session_id=${createdJson.sessionId}&ref=${createdJson.reference}`,
+    `ref=${createdJson.reference}`,
+  ];
+  for (const query of lookups) {
+    const response = await worker.fetch(new Request(`http://bookings.test/api/bookings/session?${query}`), env);
+    const data = await response.json();
+    assert.deepEqual(Object.keys(data).sort(), SESSION_RESPONSE_KEYS, query);
+    assert.equal(data.reference, createdJson.reference);
+    assert.equal(data.status, "requested");
+    assert.equal(data.payment_status, "paid");
+    assert.equal(data.bookingFinalised, true);
+    assert.equal(data.productName, "Seville On Your Own — Plaza de España & Free Time");
+    assert.equal(data.cruiseDate, "2026-06-15");
+    assert.equal(data.shipName, "Celebrity Ascent");
+    assert.equal(data.guestCount, 2);
+    assert.equal(data.amountTotal, 17600);
+    assert.equal(data.currency, "EUR");
+    const serialised = JSON.stringify(data);
+    for (const personal of ["Alex Traveller", "alex@example.com", "+447700900123", "Card Holder", "card@example.com", "+34600000000"]) {
+      assert.ok(!serialised.includes(personal), `${query} leaked ${personal}`);
+    }
+  }
+
+  const refOnly = await (await worker.fetch(new Request(`http://bookings.test/api/bookings/session?ref=${createdJson.reference}`), env)).json();
+  assert.equal(refOnly.sessionId, null, "a reference alone must not reveal the Stripe Checkout Session id");
+  setStripeFactoryForTests(null);
+});

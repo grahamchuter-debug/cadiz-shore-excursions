@@ -14,7 +14,7 @@ import {
   validateCustomer,
   validatePassengers,
 } from "../../../../shared/world-booking";
-import type { CreateBookingRequestInput } from "../../../../shared/world-booking/types";
+import { invalidCheckoutInputBody, readCheckoutInput } from "../checkout-input";
 import { jsonResponse } from "../cors";
 import {
   getBookingByIdempotencyKey,
@@ -68,10 +68,12 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
     }
   }
 
-  const body = (await request.json().catch(() => null)) as CreateBookingRequestInput | null;
-  if (!body || typeof body !== "object") {
-    return jsonResponse({ ok: false, code: "INVALID_BODY", message: "Invalid booking request." }, 400);
+  const input = await readCheckoutInput(request);
+  if (!input.ok) {
+    const invalid = invalidCheckoutInputBody(input);
+    return jsonResponse(invalid.body, invalid.status);
   }
+  const body = input.body;
 
   if ("successUrl" in body || "cancelUrl" in body || "unitPrice" in body || "currency" in body || "amountCents" in body) {
     console.warn(JSON.stringify({ ignored_client_price_or_redirect: true }));

@@ -166,13 +166,7 @@ export function BookingReceivedDebug({ product }: { product: BookableProductConf
           email: record.payload.customer.email,
           phone: record.payload.customer.phone,
         }
-      : remote?.customerName
-        ? {
-            name: remote.customerName,
-            email: remote.customerEmail || "",
-            phone: "",
-          }
-        : undefined,
+      : undefined,
     amountLabel,
     operationalNotes: record?.payload.customer.operationalNotes,
   });

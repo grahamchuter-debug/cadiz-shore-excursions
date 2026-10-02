@@ -1,5 +1,4 @@
 import { jsonResponse } from "../cors";
-import { enteredCustomerName } from "../customer-name";
 import { getBookingByCheckoutSessionId, getBookingByReference } from "../db";
 import { createStripe } from "../stripe";
 import { StripeModeError } from "../stripe-guard";
@@ -41,9 +40,10 @@ export async function handleGetCheckoutSession(request: Request, env: Env): Prom
       booking && booking.status !== "payment_pending" && booking.status !== "draft" && booking.status !== "payment_failed",
     );
 
+    // Public endpoint keyed by reference: never add customer contact details or passenger data.
     return jsonResponse({
       ok: true,
-      sessionId: sessionId || booking?.stripe_checkout_session_id || null,
+      sessionId: sessionId || null,
       paymentStatus,
       sessionStatus,
       stripePaid,
@@ -58,8 +58,6 @@ export async function handleGetCheckoutSession(request: Request, env: Env): Prom
       guestCount: booking?.guest_count ?? null,
       amountTotal,
       currency,
-      customerName: booking ? enteredCustomerName(booking) || null : null,
-      customerEmail: booking?.customer_email ?? null,
     });
   } catch (err) {
     if (err instanceof StripeModeError) {

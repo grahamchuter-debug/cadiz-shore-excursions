@@ -30,8 +30,6 @@ export type BookingSessionSnapshot = {
   guestCount?: number | null;
   amountTotal?: number | null;
   currency?: string | null;
-  customerName?: string | null;
-  customerEmail?: string | null;
 };
 
 function bookingsApiUrl(): string | undefined {

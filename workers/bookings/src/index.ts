@@ -21,6 +21,7 @@ import {
   validateCustomer,
 } from "../../../shared/world-booking";
 import type { CreateBookingRequestInput } from "../../../shared/world-booking/types";
+import { invalidCheckoutInputBody, readCheckoutInput } from "./checkout-input";
 import { corsHeaders, jsonResponse, withCors } from "./cors";
 import { formatMajorMoneyForEmail } from "./logic";
 import { handleAdminRequest, isAdminPath } from "./routes/admin";
@@ -77,30 +78,43 @@ const worker = {
     }
 
     let response: Response;
-    if (url.pathname === "/api/bookings/request" && request.method === "POST") {
-      response = await handlePreviewRequest(request, env);
-    } else if (url.pathname === "/api/bookings/checkout" && request.method === "POST") {
-      response = await handleCreateCheckout(request, env);
-    } else if (url.pathname === "/api/bookings/session" && request.method === "GET") {
-      response = await handleGetCheckoutSession(request, env);
-    } else if (url.pathname === "/api/stripe/webhook" && request.method === "POST") {
-      response = await handleStripeWebhook(request, env, ctx);
-    } else if (url.pathname === "/api/bookings/operator/confirm" && request.method === "POST") {
-      response = await handleOperatorConfirm(request, env);
-    } else if (url.pathname === "/api/bookings/operator/decline" && request.method === "POST") {
-      response = await handleOperatorDecline(request, env);
-    } else if (url.pathname === "/operator/review" && request.method === "GET") {
-      response = await handleOperatorReviewPage(request, env);
-    } else if (url.pathname === "/operator/review/action" && request.method === "POST") {
-      response = await handleOperatorReviewAction(request, env);
-    } else {
-      response = jsonResponse({ ok: false, code: "NOT_FOUND", message: "Unknown route." }, 404);
+    try {
+      response = await routeApiRequest(request, env, url, ctx);
+    } catch (err) {
+      console.error(
+        JSON.stringify({ unhandled_route_error: true, path: url.pathname, error: err instanceof Error ? err.name : "unknown" }),
+      );
+      response = jsonResponse({ ok: false, code: "INTERNAL", message: "Something went wrong. Please try again." }, 500);
     }
     return withCors(response, env, request);
   },
 } satisfies ExportedHandler<Env>;
 
 export default worker;
+
+function routeApiRequest(request: Request, env: Env, url: URL, ctx?: ExecutionContext): Promise<Response> {
+  const route = `${request.method} ${url.pathname}`;
+  switch (route) {
+    case "POST /api/bookings/request":
+      return handlePreviewRequest(request, env);
+    case "POST /api/bookings/checkout":
+      return handleCreateCheckout(request, env);
+    case "GET /api/bookings/session":
+      return handleGetCheckoutSession(request, env);
+    case "POST /api/stripe/webhook":
+      return handleStripeWebhook(request, env, ctx);
+    case "POST /api/bookings/operator/confirm":
+      return handleOperatorConfirm(request, env);
+    case "POST /api/bookings/operator/decline":
+      return handleOperatorDecline(request, env);
+    case "GET /operator/review":
+      return handleOperatorReviewPage(request, env);
+    case "POST /operator/review/action":
+      return handleOperatorReviewAction(request, env);
+    default:
+      return Promise.resolve(jsonResponse({ ok: false, code: "NOT_FOUND", message: "Unknown route." }, 404));
+  }
+}
 
 async function handlePreviewRequest(request: Request, env: Env): Promise<Response> {
   if (paymentsModeValue(env) === "live") {
@@ -126,10 +140,12 @@ async function handlePreviewRequest(request: Request, env: Env): Promise<Respons
     );
   }
 
-  const body = (await request.json().catch(() => null)) as CreateBookingRequestInput | null;
-  if (!body || typeof body !== "object") {
-    return jsonResponse({ ok: false, code: "INVALID_BODY", message: "Invalid booking request." }, 400);
+  const input = await readCheckoutInput(request);
+  if (!input.ok) {
+    const invalid = invalidCheckoutInputBody(input);
+    return jsonResponse(invalid.body, invalid.status);
   }
+  const body = input.body;
 
   const product = findCadizBookingProduct(body.productId);
   if (!product || product.bookingMode !== "request") {
