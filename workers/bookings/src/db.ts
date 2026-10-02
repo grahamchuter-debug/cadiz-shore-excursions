@@ -119,6 +119,46 @@ export async function getBookingByReference(env: DbEnv, reference: string): Prom
   );
 }
 
+export type BookingListRow = Pick<
+  BookingRow,
+  | "booking_reference"
+  | "product_id"
+  | "product_name"
+  | "cruise_date"
+  | "ship_name"
+  | "customer_name"
+  | "customer_email"
+  | "customer_phone"
+  | "payload_json"
+  | "guest_count"
+  | "amount_total_cents"
+  | "currency"
+  | "status"
+  | "payment_status"
+  | "passengers_count"
+  | "created_at"
+>;
+
+/**
+ * Admin list view — every booking that reached payment (paid, confirmed, declined, refunded).
+ * Deliberately excludes passenger ciphertext and Stripe identifiers. payload_json is selected
+ * only to read the entered lead name; it never contains passenger data.
+ */
+export async function listAdminBookings(env: DbEnv, limit = 500): Promise<BookingListRow[]> {
+  const result = await env.DB.prepare(
+    `SELECT booking_reference, product_id, product_name, cruise_date, ship_name,
+            customer_name, customer_email, customer_phone, payload_json, guest_count,
+            amount_total_cents, currency, status, payment_status, passengers_count, created_at
+     FROM bookings
+     WHERE status NOT IN ('payment_failed', 'payment_pending', 'draft')
+     ORDER BY cruise_date ASC, created_at ASC
+     LIMIT ?`,
+  )
+    .bind(limit)
+    .all<BookingListRow>();
+  return result.results ?? [];
+}
+
 export async function getBookingByCheckoutSessionId(env: DbEnv, sessionId: string): Promise<BookingRow | null> {
   return (
     (await env.DB.prepare(`SELECT * FROM bookings WHERE stripe_checkout_session_id = ? LIMIT 1`)
@@ -186,21 +226,20 @@ export async function updateBookingState(
     stripe_refund_id?: string | null;
     customer_phone?: string | null;
     customer_email?: string | null;
-    customer_name?: string | null;
   },
 ): Promise<void> {
   const current = await getBookingByReference(env, bookingReference);
   if (!current) return;
   const now = new Date().toISOString();
+  // customer_name is deliberately not patchable: it is the lead passenger entered at checkout.
   await env.DB.prepare(
     `UPDATE bookings
      SET status = ?,
          payment_status = ?,
          stripe_payment_intent_id = COALESCE(?, stripe_payment_intent_id),
          stripe_refund_id = COALESCE(?, stripe_refund_id),
-         customer_phone = COALESCE(?, customer_phone),
-         customer_email = COALESCE(?, customer_email),
-         customer_name = COALESCE(?, customer_name),
+         customer_phone = COALESCE(NULLIF(?, ''), customer_phone),
+         customer_email = COALESCE(NULLIF(?, ''), customer_email),
          updated_at = ?
      WHERE booking_reference = ?`,
   )
@@ -211,7 +250,6 @@ export async function updateBookingState(
       patch.stripe_refund_id ?? null,
       patch.customer_phone ?? null,
       patch.customer_email ?? null,
-      patch.customer_name ?? null,
       now,
       bookingReference,
     )

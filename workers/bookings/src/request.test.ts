@@ -289,6 +289,56 @@ test("webhook payment success marks requested, never confirmed", async () => {
   setStripeFactoryForTests(null);
 });
 
+test("webhook never replaces the entered lead name with Stripe's cardholder name, and blanks never overwrite contact details", async () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["blank cardholder details", { name: "", email: "", phone: "" }],
+    ["different cardholder", { name: "Card Holder Person", email: "alex@example.com", phone: null }],
+    ["null cardholder name", { name: null, email: null, phone: null }],
+  ];
+  for (const [label, customerDetails] of cases) {
+    mockStripe();
+    const env = createTestEnv({ STRIPE_WEBHOOK_SECRET: "whsec_mock" });
+    const created = await worker.fetch(
+      jsonReq("http://bookings.test/api/bookings/checkout", payload(`sess-name-${label}`, { adults: 2, children: 0, infants: 0 }, 17600)),
+      env,
+    );
+    const createdJson = await created.json();
+    const event = {
+      id: `evt_name_${label}`,
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: createdJson.sessionId,
+          payment_status: "paid",
+          payment_intent: "pi_test_name",
+          client_reference_id: createdJson.reference,
+          metadata: { booking_ref: createdJson.reference },
+          customer_details: customerDetails,
+        },
+      },
+    };
+    const webhook = await worker.fetch(
+      new Request("http://bookings.test/api/stripe/webhook", {
+        method: "POST",
+        headers: { "Stripe-Signature": "test", "content-type": "application/json" },
+        body: JSON.stringify(event),
+      }),
+      env,
+    );
+    assert.equal((await webhook.json()).ok, true, label);
+    const booking = await getBookingByReference(env, createdJson.reference);
+    assert.equal(booking?.payment_status, "paid", label);
+    assert.equal(booking?.customer_name, "Alex Traveller", label);
+    assert.equal(booking?.customer_email, "alex@example.com", label);
+    assert.equal(booking?.customer_phone, "+447700900123", label);
+    assert.equal(booking?.stripe_payment_intent_id, "pi_test_name", label);
+
+    const ops = await countEmailOutbox(env, createdJson.reference, "ops_request");
+    assert.equal(ops, 1, label);
+    setStripeFactoryForTests(null);
+  }
+});
+
 test("GET session does not fulfil a paid Stripe session", async () => {
   mockStripe({ paid: true });
   const env = {

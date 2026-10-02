@@ -12,11 +12,13 @@ import {
   supplierRequestEmail,
   supplierRoutingIsPlaceholder,
 } from "../../../shared/world-booking";
+import { enteredCustomerName } from "./customer-name";
 import type { BookingRow } from "./db";
 import { enqueueEmailOutbox } from "./db";
 import { deliverOutboxForBooking } from "./email";
 import { formatMajorMoneyForEmail } from "./logic";
 import {
+  buildAdminBookingUrl,
   buildOperatorReviewUrl,
   createOperatorReviewToken,
   operatorPortalBaseUrl,
@@ -24,6 +26,7 @@ import {
 
 type NotifyEnv = {
   DB: D1Database;
+  PAYMENTS_MODE?: string;
   OPERATOR_PORTAL_BASE_URL?: string;
   SITE_BASE_URL?: string;
 };
@@ -71,7 +74,7 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
       cruise,
       guests,
       amountLabel,
-      customerName: booking.customer_name,
+      customerName: enteredCustomerName(booking),
       brand: destinationBrand,
     });
     const insertedCustomer = await enqueueEmailOutbox(env, {
@@ -98,7 +101,10 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
 
     let reviewUrl: string | undefined;
     const portalBase = operatorPortalBaseUrl(env);
-    if (portalBase) {
+    if (portalBase && String(env.PAYMENTS_MODE) === "live") {
+      // Token review is disabled in live mode; link to the Access-protected admin instead.
+      reviewUrl = buildAdminBookingUrl(portalBase, booking.booking_reference);
+    } else if (portalBase) {
       const token = await createOperatorReviewToken(env, booking.booking_reference);
       reviewUrl = buildOperatorReviewUrl(portalBase, booking.booking_reference, token);
     } else {
@@ -113,7 +119,7 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
       cruise,
       guests,
       customer: {
-        name: booking.customer_name,
+        name: enteredCustomerName(booking),
         email: booking.customer_email,
         phone: booking.customer_phone,
       },
@@ -162,7 +168,7 @@ export async function enqueueConfirmationEmail(env: NotifyEnv, booking: BookingR
       cruise: cruiseFromBooking(booking),
       guests: guestsFromBooking(booking),
       amountLabel: formatMajorMoneyForEmail(Math.round(booking.amount_total_cents / 100), booking.currency),
-      customerName: booking.customer_name,
+      customerName: enteredCustomerName(booking),
       brand: destinationBrand,
     });
     await enqueueEmailOutbox(env, {
@@ -191,7 +197,7 @@ export async function enqueueDeclineEmail(env: NotifyEnv, booking: BookingRow, a
       cruise: cruiseFromBooking(booking),
       guests: guestsFromBooking(booking),
       amountLabel,
-      customerName: booking.customer_name,
+      customerName: enteredCustomerName(booking),
       refundState: booking.payment_status === "refunded" ? "refunded" : "refund_pending",
       brand: destinationBrand,
     });

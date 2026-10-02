@@ -16,6 +16,7 @@ export type OperatorAuditRow = {
   token_id: string | null;
   detail: string | null;
   created_at: string;
+  actor: string | null;
 };
 
 type TokenEnv = { DB: D1Database };
@@ -40,6 +41,11 @@ export function buildOperatorReviewUrl(baseUrl: string, reference: string, token
   const root = baseUrl.replace(/\/$/, "");
   const params = new URLSearchParams({ ref: reference, t: token });
   return `${root}/operator/review?${params.toString()}`;
+}
+
+export function buildAdminBookingUrl(baseUrl: string, reference: string): string {
+  const root = baseUrl.replace(/\/$/, "");
+  return `${root}/admin/bookings/${encodeURIComponent(reference)}`;
 }
 
 export async function createOperatorReviewToken(env: TokenEnv, bookingReference: string): Promise<string> {
@@ -96,16 +102,17 @@ export async function recordOperatorAudit(
   env: TokenEnv,
   args: {
     bookingReference: string;
-    actionType: "confirm" | "decline";
+    actionType: "confirm" | "decline" | "view_passengers";
     result: string;
-    source: "header" | "token";
+    source: "header" | "token" | "access";
     tokenId?: string | null;
     detail?: string | null;
+    actor?: string | null;
   },
 ): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO operator_audit_log (id, booking_reference, action_type, result, source, token_id, detail, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO operator_audit_log (id, booking_reference, action_type, result, source, token_id, detail, created_at, actor)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       crypto.randomUUID(),
@@ -116,8 +123,18 @@ export async function recordOperatorAudit(
       args.tokenId ?? null,
       args.detail?.slice(0, 400) ?? null,
       new Date().toISOString(),
+      args.actor?.slice(0, 320) ?? null,
     )
     .run();
+}
+
+export async function listOperatorAudit(env: TokenEnv, bookingReference: string, limit = 25): Promise<OperatorAuditRow[]> {
+  const result = await env.DB.prepare(
+    `SELECT * FROM operator_audit_log WHERE booking_reference = ? ORDER BY created_at DESC LIMIT ?`,
+  )
+    .bind(bookingReference, limit)
+    .all<OperatorAuditRow>();
+  return result.results ?? [];
 }
 
 export function operatorPortalBaseUrl(env: { OPERATOR_PORTAL_BASE_URL?: string; SITE_BASE_URL?: string }): string | null {

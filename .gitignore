@@ -43,3 +43,6 @@ next-env.d.ts
 workers/**/.dev.vars
 
 workers/**/.dev.vars.partial
+
+# Wrangler local state
+.wrangler/

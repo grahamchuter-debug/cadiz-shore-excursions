@@ -1,4 +1,5 @@
 import { jsonResponse } from "../cors";
+import { enteredCustomerName } from "../customer-name";
 import { getBookingByCheckoutSessionId, getBookingByReference } from "../db";
 import { createStripe } from "../stripe";
 import { StripeModeError } from "../stripe-guard";
@@ -57,7 +58,7 @@ export async function handleGetCheckoutSession(request: Request, env: Env): Prom
       guestCount: booking?.guest_count ?? null,
       amountTotal,
       currency,
-      customerName: booking?.customer_name ?? null,
+      customerName: booking ? enteredCustomerName(booking) || null : null,
       customerEmail: booking?.customer_email ?? null,
     });
   } catch (err) {

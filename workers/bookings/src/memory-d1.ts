@@ -179,17 +179,18 @@ export function createMemoryD1(): D1Database {
     }
 
     if (sql.startsWith("UPDATE bookings") && sql.includes("SET status = ?")) {
-      const ref = String(v[8]);
+      if (sql.includes("customer_name")) throw new Error(`Unexpected customer_name write: ${sql}`);
+      const ref = String(v[7]);
       const row = bookings.get(ref);
       if (row) {
+        // Mirrors COALESCE(?, col) and COALESCE(NULLIF(?, ''), col) exactly.
         row.status = v[0] as BookingRow["status"];
         row.payment_status = v[1] as BookingRow["payment_status"];
-        if (v[2]) row.stripe_payment_intent_id = String(v[2]);
-        if (v[3]) row.stripe_refund_id = String(v[3]);
-        if (v[4]) row.customer_phone = String(v[4]);
-        if (v[5]) row.customer_email = String(v[5]);
-        if (v[6]) row.customer_name = String(v[6]);
-        row.updated_at = String(v[7]);
+        if (v[2] != null) row.stripe_payment_intent_id = String(v[2]);
+        if (v[3] != null) row.stripe_refund_id = String(v[3]);
+        if (v[4] != null && v[4] !== "") row.customer_phone = String(v[4]);
+        if (v[5] != null && v[5] !== "") row.customer_email = String(v[5]);
+        row.updated_at = String(v[6]);
       }
       return null;
     }
@@ -335,9 +336,44 @@ export function createMemoryD1(): D1Database {
         token_id: (v[5] as string | null) ?? null,
         detail: (v[6] as string | null) ?? null,
         created_at: String(v[7]),
+        actor: (v[8] as string | null) ?? null,
       };
       operatorAudit.set(row.id, row);
       return null;
+    }
+
+    if (sql.includes("FROM operator_audit_log WHERE booking_reference")) {
+      return [...operatorAudit.values()]
+        .filter((item) => item.booking_reference === String(v[0]))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, Number(v[1] ?? 25))
+        .map((item) => clone(item));
+    }
+
+    if (sql.includes("FROM bookings") && sql.includes("WHERE status NOT IN")) {
+      const excluded = new Set(["payment_failed", "payment_pending", "draft"]);
+      return allBookings()
+        .filter((item) => !excluded.has(item.status))
+        .sort((a, b) => a.cruise_date.localeCompare(b.cruise_date) || a.created_at.localeCompare(b.created_at))
+        .slice(0, Number(v[0] ?? 500))
+        .map((item) => ({
+          booking_reference: item.booking_reference,
+          product_id: item.product_id,
+          product_name: item.product_name,
+          cruise_date: item.cruise_date,
+          ship_name: item.ship_name,
+          customer_name: item.customer_name,
+          customer_email: item.customer_email,
+          customer_phone: item.customer_phone,
+          payload_json: item.payload_json,
+          guest_count: item.guest_count,
+          amount_total_cents: item.amount_total_cents,
+          currency: item.currency,
+          status: item.status,
+          payment_status: item.payment_status,
+          passengers_count: item.passengers_count,
+          created_at: item.created_at,
+        }));
     }
 
     throw new Error(`Unhandled test SQL (${kind}): ${sql}`);

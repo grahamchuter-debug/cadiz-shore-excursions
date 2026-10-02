@@ -1,5 +1,6 @@
 import { formatHumanBookingDate, guestCountLabel } from "../../../../shared/world-booking";
 import { findCadizBookingProduct } from "../../../../shared/destinations/cadiz-products";
+import { enteredCustomerName } from "../customer-name";
 import { getBookingByReference, type BookingRow } from "../db";
 import { formatMajorMoneyForEmail } from "../logic";
 import { confirmBooking, declineBooking, guestsFromBooking } from "../operator-actions";
@@ -134,7 +135,7 @@ async function bookingSummaryHtml(
       <div class="row"><div class="label">Date</div><div class="value">${escapeHtml(formatHumanBookingDate(booking.cruise_date))}</div></div>
       <div class="row"><div class="label">Ship</div><div class="value">${escapeHtml(booking.ship_name)}</div></div>
       <div class="row"><div class="label">Guests</div><div class="value">${escapeHtml(guestsLabel)}</div></div>
-      <div class="row"><div class="label">Customer</div><div class="value">${escapeHtml(booking.customer_name)}</div></div>
+      <div class="row"><div class="label">Customer</div><div class="value">${escapeHtml(enteredCustomerName(booking))}</div></div>
       <div class="row"><div class="label">Email</div><div class="value">${escapeHtml(booking.customer_email)}</div></div>
       <div class="row"><div class="label">Mobile / WhatsApp</div><div class="value">${escapeHtml(booking.customer_phone || "Not supplied")}</div></div>
       <div class="row"><div class="label">Payment</div><div class="value">${escapeHtml(`${amountLabel} paid`)}</div></div>
@@ -166,12 +167,29 @@ async function readForm(request: Request): Promise<URLSearchParams> {
   return params;
 }
 
+const REFERENCE_PATTERN = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
+
 export async function handleOperatorReviewPage(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+
   if (String(env.PAYMENTS_MODE) === "live") {
-    return errorPage("Unavailable", "Operator review is disabled while live payments are configured.", 503);
+    // Token links are not honoured in live mode. Links already emailed send staff to the
+    // Access-protected admin, which authenticates them before showing anything.
+    const reference = url.searchParams.get("ref")?.trim().toUpperCase() ?? "";
+    if (!REFERENCE_PATTERN.test(reference)) {
+      return errorPage("Link unavailable", "This operator link is invalid.", 400);
+    }
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: `/admin/bookings/${encodeURIComponent(reference)}`,
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "x-robots-tag": "noindex, nofollow, noarchive",
+      },
+    });
   }
 
-  const url = new URL(request.url);
   const reference = url.searchParams.get("ref")?.trim() ?? "";
   const token = url.searchParams.get("t")?.trim() ?? "";
   const step = url.searchParams.get("step")?.trim() ?? "review";

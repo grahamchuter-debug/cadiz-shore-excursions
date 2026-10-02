@@ -9,11 +9,12 @@ import { recordOperatorAudit } from "./operator-tokens";
 import { createStripe } from "./stripe";
 import { StripeModeError } from "./stripe-guard";
 
-export type OperatorActionSource = "header" | "token";
+export type OperatorActionSource = "header" | "token" | "access";
 
 export type OperatorActionContext = {
   source: OperatorActionSource;
   tokenId?: string | null;
+  actor?: string | null;
 };
 
 export type ConfirmBookingResult =
@@ -72,6 +73,7 @@ export async function confirmBooking(
       result: "not_found",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return { ok: false, code: "NOT_FOUND", message: "Booking not found.", httpStatus: 404 };
   }
@@ -83,6 +85,7 @@ export async function confirmBooking(
       result: "duplicate",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: true,
@@ -100,6 +103,7 @@ export async function confirmBooking(
       result: "already_declined",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: false,
@@ -125,6 +129,7 @@ export async function confirmBooking(
       result: "not_paid",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: false,
@@ -141,6 +146,7 @@ export async function confirmBooking(
       result: `blocked_status_${booking.status}`,
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: false,
@@ -163,6 +169,7 @@ export async function confirmBooking(
     result: "confirmed",
     source: ctx.source,
     tokenId: ctx.tokenId,
+    actor: ctx.actor,
   });
 
   return {
@@ -186,6 +193,7 @@ export async function declineBooking(
       result: "not_found",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return { ok: false, code: "NOT_FOUND", message: "Booking not found.", httpStatus: 404 };
   }
@@ -203,6 +211,7 @@ export async function declineBooking(
       result: "duplicate",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
       detail: booking.stripe_refund_id,
     });
     return {
@@ -223,6 +232,7 @@ export async function declineBooking(
       result: "already_confirmed",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: false,
@@ -250,6 +260,7 @@ export async function declineBooking(
       result: "not_paid",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
     });
     return {
       ok: false,
@@ -301,6 +312,7 @@ export async function declineBooking(
       result: refund.status === "succeeded" ? "refunded" : "refund_pending",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
       detail: refund.id,
     });
 
@@ -325,9 +337,10 @@ export async function declineBooking(
       result: "refund_failed",
       source: ctx.source,
       tokenId: ctx.tokenId,
+      actor: ctx.actor,
       detail: String(err).slice(0, 200),
     });
-    return { ok: false, code: "REFUND", message: "Could not create Stripe TEST refund.", httpStatus: 502 };
+    return { ok: false, code: "REFUND", message: "Could not create Stripe refund.", httpStatus: 502 };
   }
 }
 

@@ -23,6 +23,7 @@ import {
 import type { CreateBookingRequestInput } from "../../../shared/world-booking/types";
 import { corsHeaders, jsonResponse, withCors } from "./cors";
 import { formatMajorMoneyForEmail } from "./logic";
+import { handleAdminRequest, isAdminPath } from "./routes/admin";
 import { handleCreateCheckout } from "./routes/checkout";
 import { handleOperatorConfirm, handleOperatorDecline } from "./routes/operator";
 import { handleOperatorReviewAction, handleOperatorReviewPage } from "./routes/operator-review";
@@ -52,6 +53,10 @@ function paymentsModeValue(env: { PAYMENTS_MODE?: string }): string {
 const worker = {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    // Admin is same-origin HTML only: no CORS headers, ever.
+    if (isAdminPath(url.pathname)) {
+      return handleAdminRequest(request, env);
+    }
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders(env, request) });
     }

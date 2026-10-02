@@ -21,10 +21,19 @@ export function isPaidLifecycle(status: string): boolean {
   );
 }
 
+function nonEmpty(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/**
+ * Marks a booking paid. The lead passenger name entered at checkout is never replaced:
+ * Stripe's customer_details.name is the cardholder, who is often someone else (or blank).
+ */
 export async function fulfillPaidBooking(
   env: DbEnv,
   booking: BookingRow,
-  extras?: { paymentIntentId?: string | null; customerPhone?: string | null; customerEmail?: string | null; customerName?: string | null },
+  extras?: { paymentIntentId?: string | null; customerPhone?: string | null; customerEmail?: string | null },
 ): Promise<BookingRow> {
   if (isPaidLifecycle(booking.status) && booking.payment_status === "paid") {
     return booking;
@@ -37,9 +46,8 @@ export async function fulfillPaidBooking(
     status: statusAfterPaymentSuccess("request"),
     payment_status: "paid",
     stripe_payment_intent_id: extras?.paymentIntentId ?? null,
-    customer_phone: extras?.customerPhone ?? null,
-    customer_email: extras?.customerEmail ?? null,
-    customer_name: extras?.customerName ?? null,
+    customer_phone: nonEmpty(extras?.customerPhone),
+    customer_email: nonEmpty(extras?.customerEmail)?.toLowerCase() ?? null,
   });
   return (await getBookingByReference(env, booking.booking_reference)) ?? booking;
 }
@@ -64,7 +72,6 @@ export async function fulfillCheckoutSession(env: DbEnv, session: Stripe.Checkou
     paymentIntentId,
     customerPhone: session.customer_details?.phone ?? null,
     customerEmail: session.customer_details?.email ?? null,
-    customerName: session.customer_details?.name ?? null,
   });
 }
 

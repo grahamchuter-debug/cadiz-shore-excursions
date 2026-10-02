@@ -20,6 +20,12 @@ interface __BaseEnv_Env {
 	RESEND_API_KEY?: string;
 	/** Base64-encoded 32-byte AES key. Set via `wrangler secret`; never commit. */
 	PASSENGER_DATA_ENCRYPTION_KEY?: string;
+	/** Cloudflare Access team domain, e.g. https://<team>.cloudflareaccess.com. Admin is disabled when unset. */
+	ACCESS_TEAM_DOMAIN?: string;
+	/** Audience (AUD) tag of the Access application protecting /admin. Admin is disabled when unset. */
+	ACCESS_AUD?: string;
+	/** Optional comma-separated email allowlist applied after Access verification. */
+	ADMIN_ALLOWED_EMAILS?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
