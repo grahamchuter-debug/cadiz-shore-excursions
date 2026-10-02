@@ -4,6 +4,7 @@
  */
 import type { BookingRow, EmailOutboxRow } from "./db";
 import type { OperatorActionTokenRow, OperatorAuditRow } from "./operator-tokens";
+import type { OpsSyncStateRow } from "./ops-sync";
 
 type EventRow = {
   event_id: string;
@@ -24,6 +25,7 @@ export function createMemoryD1(): D1Database {
   const outbox = new Map<string, EmailOutboxRow>();
   const operatorTokens = new Map<string, OperatorActionTokenRow>();
   const operatorAudit = new Map<string, OperatorAuditRow>();
+  const opsSyncState = new Map<string, OpsSyncStateRow>();
 
   function allBookings(): BookingRow[] {
     return [...bookings.values()].map((row) => withPassengerDefaults(row));
@@ -65,6 +67,44 @@ export function createMemoryD1(): D1Database {
   function runQuery(bound: Bound, kind: "first" | "run" | "all"): unknown {
     const sql = bound.sql.replace(/\s+/g, " ").trim();
     const v = bound.values;
+
+    if (sql.includes("FROM bookings b WHERE b.status NOT IN")) {
+      const excluded = new Set(["payment_failed", "payment_pending", "draft"]);
+      return allBookings()
+        .filter((item) => !excluded.has(item.status))
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((item) => ({ ...clone(item), passengers_encrypted: undefined }));
+    }
+    if (sql.includes("FROM operator_audit_log WHERE action_type = 'confirm' AND result = 'confirmed'")) {
+      return [...operatorAudit.values()]
+        .filter((item) => item.action_type === "confirm" && item.result === "confirmed")
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((item) => ({ booking_reference: item.booking_reference, actor: item.actor, created_at: item.created_at }));
+    }
+    if (sql.includes("FROM email_outbox WHERE kind = 'customer_confirmed' AND sent_at IS NOT NULL")) {
+      return [...outbox.values()]
+        .filter((item) => item.kind === "customer_confirmed" && item.sent_at)
+        .map((item) => ({ booking_reference: item.booking_reference, sent_at: item.sent_at }));
+    }
+    if (sql === "SELECT * FROM ops_sync_state") {
+      return [...opsSyncState.values()].map((item) => clone(item));
+    }
+    if (sql.startsWith("INSERT INTO ops_sync_state")) {
+      const row: OpsSyncStateRow = {
+        booking_reference: String(v[0]),
+        synced_version: (v[1] as string | null) ?? null,
+        synced_at: (v[2] as string | null) ?? null,
+        last_outcome: (v[3] as string | null) ?? null,
+        dry_run_version: (v[4] as string | null) ?? null,
+        dry_run_outcome: (v[5] as string | null) ?? null,
+        attempts: Number(v[6] ?? 0),
+        last_error: (v[7] as string | null) ?? null,
+        last_attempt_at: (v[8] as string | null) ?? null,
+        next_attempt_at: (v[9] as string | null) ?? null,
+      };
+      opsSyncState.set(row.booking_reference, row);
+      return { changes: 1 };
+    }
 
     if (sql.startsWith("INSERT INTO bookings")) {
       // Supports legacy 29-value inserts and new 32-value inserts (encrypted passengers).
@@ -235,7 +275,7 @@ export function createMemoryD1(): D1Database {
       return { changes: 1 };
     }
 
-    if (sql.startsWith("UPDATE email_outbox") && sql.includes("status = 'processing'")) {
+    if (sql.startsWith("UPDATE email_outbox") && sql.includes("SET status = 'processing'")) {
       const id = String(v[2]);
       const row = outbox.get(id);
       if (!row || (row.status !== "pending" && row.status !== "failed")) return { changes: 0 };
@@ -247,7 +287,7 @@ export function createMemoryD1(): D1Database {
       return { changes: 1 };
     }
 
-    if (sql.startsWith("UPDATE email_outbox") && sql.includes("status = 'sent'")) {
+    if (sql.startsWith("UPDATE email_outbox") && sql.includes("SET status = 'sent'")) {
       const id = String(v[3]);
       const row = outbox.get(id);
       if (!row || row.status !== "processing") return { changes: 0 };
@@ -259,7 +299,7 @@ export function createMemoryD1(): D1Database {
       return { changes: 1 };
     }
 
-    if (sql.startsWith("UPDATE email_outbox") && sql.includes("status = 'failed'")) {
+    if (sql.startsWith("UPDATE email_outbox") && sql.includes("SET status = 'failed'")) {
       const id = String(v[3]);
       const row = outbox.get(id);
       if (!row || (row.status !== "processing" && row.status !== "pending")) return { changes: 0 };

@@ -10,11 +10,18 @@ import {
 } from "../fulfill";
 import { LIVE_PAYMENTS_CODE_ENABLED } from "../live-gate";
 import { enqueuePostPaymentNotifications } from "../notify";
+import { syncBookingsToOps } from "../ops-sync";
 import { createStripe } from "../stripe";
 import { StripeModeError } from "../stripe-guard";
 
 async function scheduleOutbox(env: Env, reference: string, ctx?: ExecutionContext): Promise<void> {
   const run = deliverOutboxForBooking(env, reference);
+  if (ctx?.waitUntil) ctx.waitUntil(run);
+  else await run;
+}
+
+async function scheduleOpsSync(env: Env, ctx?: ExecutionContext): Promise<void> {
+  const run = syncBookingsToOps(env);
   if (ctx?.waitUntil) ctx.waitUntil(run);
   else await run;
 }
@@ -109,5 +116,6 @@ export async function handleStripeWebhook(request: Request, env: Env, ctx?: Exec
     return jsonResponse({ ok: false, code: "WEBHOOK", message: "Webhook handler failed." }, 500);
   }
 
+  await scheduleOpsSync(env, ctx);
   return jsonResponse({ ok: true, received: true });
 }

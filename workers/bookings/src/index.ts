@@ -24,6 +24,7 @@ import type { CreateBookingRequestInput } from "../../../shared/world-booking/ty
 import { invalidCheckoutInputBody, readCheckoutInput } from "./checkout-input";
 import { corsHeaders, jsonResponse, withCors } from "./cors";
 import { formatMajorMoneyForEmail } from "./logic";
+import { syncBookingsToOps } from "./ops-sync";
 import { handleAdminRequest, isAdminPath } from "./routes/admin";
 import { handleCreateCheckout } from "./routes/checkout";
 import { handleOperatorConfirm, handleOperatorDecline } from "./routes/operator";
@@ -87,6 +88,10 @@ const worker = {
       response = jsonResponse({ ok: false, code: "INTERNAL", message: "Something went wrong. Please try again." }, 500);
     }
     return withCors(response, env, request);
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(syncBookingsToOps(env));
   },
 } satisfies ExportedHandler<Env>;
 

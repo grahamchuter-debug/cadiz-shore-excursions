@@ -26,6 +26,14 @@ interface __BaseEnv_Env {
 	ACCESS_AUD?: string;
 	/** Optional comma-separated email allowlist applied after Access verification. */
 	ADMIN_ALLOWED_EMAILS?: string;
+	/** Service binding to the wowatour-ops Worker. Bookings are not pushed when unset. */
+	OPS?: Fetcher;
+	/** "off" (default) | "dry_run" | "live". */
+	OPS_SYNC_MODE?: string;
+	/** Source code registered in wowatour-ops (default "cadiz"). */
+	OPS_SYNC_SOURCE?: string;
+	/** HMAC key shared with wowatour-ops (DIRECT_BOOKING_SECRET_<SOURCE> there). Set via `wrangler secret`; never commit. */
+	OPS_SYNC_SECRET?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

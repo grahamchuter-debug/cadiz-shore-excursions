@@ -6,6 +6,7 @@ import { fulfillPaidBooking } from "./fulfill";
 import { formatMajorMoneyForEmail } from "./logic";
 import { enqueueConfirmationEmail, enqueueDeclineEmail } from "./notify";
 import { recordOperatorAudit } from "./operator-tokens";
+import { syncBookingsToOps } from "./ops-sync";
 import { createStripe } from "./stripe";
 import { StripeModeError } from "./stripe-guard";
 
@@ -171,6 +172,7 @@ export async function confirmBooking(
     tokenId: ctx.tokenId,
     actor: ctx.actor,
   });
+  await syncBookingsToOps(env, { reference: booking.booking_reference });
 
   return {
     ok: true,
@@ -315,6 +317,7 @@ export async function declineBooking(
       actor: ctx.actor,
       detail: refund.id,
     });
+    await syncBookingsToOps(env, { reference: booking.booking_reference });
 
     return {
       ok: true,
