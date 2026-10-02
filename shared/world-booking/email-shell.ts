@@ -4,6 +4,8 @@
  */
 import type { DestinationBookingCore } from "./types";
 
+const DEFAULT_FOOTER_TAGLINE = "Cruise-first shore excursions";
+
 export type EmailStatusTone = "awaiting" | "confirmed" | "declined" | "action";
 
 export type BookingSummaryRow = {
@@ -173,7 +175,7 @@ export function renderCustomerBookingEmailHtml(input: CustomerEmailShellInput): 
     <tr><td style="padding:8px 28px 28px;border-top:1px solid ${BRAND.border};">
       <p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:${BRAND.text};"><strong>Need help with your request?</strong></p>
       <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${BRAND.muted};">Reply to this email and include your booking reference, or contact us at <a href="mailto:${escapeHtml(helpEmail)}" style="color:${BRAND.navyMid};text-decoration:underline;">${escapeHtml(helpEmail)}</a>.</p>
-      <p style="margin:0;font-size:13px;line-height:1.5;color:${BRAND.muted};">${escapeHtml(input.brand.siteName)}<br>${escapeHtml(input.footerTagline ?? "Cruise-first excursions in Corfu")}<br><a href="${escapeHtml(helpUrl)}" style="color:${BRAND.navyMid};text-decoration:none;">${escapeHtml(helpUrl.replace(/^https?:\/\//, ""))}</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:${BRAND.muted};">${escapeHtml(input.brand.siteName)}<br>${escapeHtml(input.footerTagline ?? DEFAULT_FOOTER_TAGLINE)}<br><a href="${escapeHtml(helpUrl)}" style="color:${BRAND.navyMid};text-decoration:none;">${escapeHtml(helpUrl.replace(/^https?:\/\//, ""))}</a></p>
     </td></tr>`;
   return emailDocument(input.headline, body, input.preheader);
 }
@@ -200,7 +202,7 @@ export function renderCustomerBookingEmailText(input: CustomerEmailShellInput): 
     `Reply to this email and include your booking reference, or contact ${input.brand.bookingEmail}.`,
     "",
     input.brand.siteName,
-    input.footerTagline ?? "Cruise-first excursions in Corfu",
+    input.footerTagline ?? DEFAULT_FOOTER_TAGLINE,
   );
   return lines.join("\n").trim();
 }

@@ -9,6 +9,7 @@ import {
   destinationBrandFromCore,
   PricingError,
   renderCustomerBookingEmailHtml,
+  renderCustomerBookingEmailText,
   renderOpsRequestEmailHtml,
   requestedCustomerEmail,
   supplierRequestEmail,
@@ -119,4 +120,36 @@ test("flat per-guest pricing still applies", () => {
     () => calculateBookingQuote(past, { adults: 9, children: 0, infants: 0 }),
     (error: unknown) => error instanceof PricingError && error.code === "GUEST_LIMIT",
   );
+});
+
+test("Cadiz customer emails never mention Corfu in the footer", () => {
+  const cruise = {
+    date: "2026-06-15",
+    shipName: "Celebrity Ascent",
+    shipSlug: "celebrity-ascent",
+    cruiseLine: "Celebrity Cruises",
+    isCustomShip: false,
+    scheduleMatched: true,
+  };
+  const base = {
+    reference: "W2CDZ-FOOTER01",
+    product: past,
+    cruise,
+    guests: { adults: 2, children: 0, infants: 0 },
+    amountLabel: "€176",
+    customerName: "Alex Traveller",
+    brand,
+  };
+  const mails = [
+    requestedCustomerEmail(base),
+    confirmedCustomerEmail(base),
+    declinedCustomerEmail({ ...base, refundState: "refunded" }),
+  ];
+  for (const mail of mails) {
+    const html = renderCustomerBookingEmailHtml(mail.shell);
+    const text = renderCustomerBookingEmailText(mail.shell);
+    assert.doesNotMatch(html, /Corfu/);
+    assert.doesNotMatch(text, /Corfu/);
+    assert.match(html, /Cadiz Shore Excursions<br>Cruise-first shore excursions/);
+  }
 });
