@@ -33,7 +33,7 @@ function payload(sessionId: string, guests = { adults: 2, children: 0, infants: 
     guests,
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2026-06-15",
+      date: "2099-06-15",
       shipName: "Celebrity Ascent",
       shipSlug: "celebrity-ascent",
       cruiseLine: "Celebrity Cruises",
@@ -541,7 +541,7 @@ test("Product 2 checkout requires passenger passport details", async () => {
     guests: { adults: 1, children: 0, infants: 0 },
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2026-06-15",
+      date: "2099-06-15",
       shipName: "Celebrity Ascent",
       shipSlug: "celebrity-ascent",
       cruiseLine: "Celebrity Cruises",
@@ -585,7 +585,7 @@ test("Product 2 checkout encrypts passengers and never stores passport in payloa
     guests: { adults: 1, children: 0, infants: 0 },
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2026-06-15",
+      date: "2099-06-15",
       shipName: "Celebrity Ascent",
       shipSlug: "celebrity-ascent",
       cruiseLine: "Celebrity Cruises",
@@ -635,7 +635,7 @@ test("session snapshot never returns passport details", async () => {
     guests: { adults: 1, children: 0, infants: 0 },
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2026-06-15",
+      date: "2099-06-15",
       shipName: "Celebrity Ascent",
       shipSlug: "celebrity-ascent",
       cruiseLine: "Celebrity Cruises",
@@ -710,7 +710,7 @@ test("malformed or empty checkout requests return controlled errors before any d
     ["customer name not a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, customer: { ...valid.customer, name: 7 } }), "customer.name"],
     ["missing customer phone", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, customer: { name: "A B", email: "a@b.co" } }), "customer.phone"],
     ["missing cruise", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, cruise: null }), "cruise"],
-    ["cruise ship missing", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, cruise: { date: "2026-06-15" } }), "cruise.shipName"],
+    ["cruise ship missing", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, cruise: { date: "2099-06-15" } }), "cruise.shipName"],
     ["guests as strings", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: "2", children: 0, infants: 0 } }), "guests.adults"],
     ["fractional guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: 1.5, children: 0, infants: 0 } }), "guests.adults"],
     ["negative guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: -1, children: 0, infants: 0 } }), "guests.adults"],
@@ -739,6 +739,42 @@ test("malformed or empty checkout requests return controlled errors before any d
   const okJson = await ok.json();
   assert.equal(okJson.ok, true);
   assert.equal(mock.created(), 1);
+  setStripeFactoryForTests(null);
+});
+
+test("past, invalid or missing cruise dates are rejected before any database or Stripe work", async () => {
+  const mock = mockStripe();
+  const { db, statements } = recordingD1();
+  const routes: Array<[string, Env]> = [
+    ["checkout", createTestEnv({ DB: db })],
+    ["request", { ...previewEnv, DB: db } as unknown as Env],
+  ];
+  for (const [route, env] of routes) {
+    for (const date of ["2020-01-01", "2026-06-15"]) {
+      const body = payload(`sess-past-${route}-${date}`);
+      body.cruise.date = date;
+      const response = await worker.fetch(jsonReq(`http://bookings.test/api/bookings/${route}`, body), env);
+      const data = await response.json();
+      assert.equal(response.status, 400, `${route} ${date}`);
+      assert.equal(data.code, "CRUISE", `${route} ${date}`);
+      assert.match(data.message, /today or a future cruise date/);
+    }
+    for (const date of ["2099-02-30", "2099-13-01", "15/06/2099", "", undefined]) {
+      const body = payload(`sess-bad-${route}-${String(date)}`);
+      (body.cruise as { date?: string }).date = date;
+      const response = await worker.fetch(jsonReq(`http://bookings.test/api/bookings/${route}`, body), env);
+      const data = await response.json();
+      assert.equal(response.status, 400, `${route} ${String(date)}`);
+      assert.ok(["CRUISE", "INVALID_BODY"].includes(data.code), `${route} ${String(date)} ${data.code}`);
+    }
+    const noCruise = payload(`sess-nocruise-${route}`) as Partial<ReturnType<typeof payload>>;
+    delete noCruise.cruise;
+    const response = await worker.fetch(jsonReq(`http://bookings.test/api/bookings/${route}`, noCruise), env);
+    assert.equal(response.status, 400, `${route} without cruise`);
+    assert.ok(["CRUISE", "INVALID_BODY"].includes((await response.json()).code));
+  }
+  assert.deepEqual(statements, [], "no SQL may run for a past, invalid or missing cruise date");
+  assert.equal(mock.created(), 0, "no Stripe Checkout Session may be created");
   setStripeFactoryForTests(null);
 });
 
@@ -829,7 +865,7 @@ test("public booking-status response carries booking details for the success pag
     assert.equal(data.payment_status, "paid");
     assert.equal(data.bookingFinalised, true);
     assert.equal(data.productName, "Seville On Your Own — Plaza de España & Free Time");
-    assert.equal(data.cruiseDate, "2026-06-15");
+    assert.equal(data.cruiseDate, "2099-06-15");
     assert.equal(data.shipName, "Celebrity Ascent");
     assert.equal(data.guestCount, 2);
     assert.equal(data.amountTotal, 17600);

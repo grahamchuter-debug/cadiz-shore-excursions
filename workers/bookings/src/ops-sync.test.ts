@@ -25,7 +25,7 @@ function payload(sessionId: string) {
     guests: { adults: 1, children: 0, infants: 0 },
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2026-06-15",
+      date: "2099-06-15",
       shipName: "Celebrity Ascent",
       shipSlug: "celebrity-ascent",
       cruiseLine: "Celebrity Cruises",
@@ -139,7 +139,7 @@ test("a paid booking is pushed once as a signed snapshot without passenger detai
   const booking = push.json.booking;
   assert.equal(booking.reference, reference);
   assert.equal(booking.productId, "seville-on-your-own");
-  assert.equal(booking.serviceDate, "2026-06-15");
+  assert.equal(booking.serviceDate, "2099-06-15");
   assert.equal(booking.status, "requested");
   assert.equal(booking.paymentStatus, "paid");
   assert.equal(booking.amountTotal, "88.00");

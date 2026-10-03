@@ -66,9 +66,23 @@ export function validateCustomer(customer: BookingCustomer): string | null {
   return null;
 }
 
-export function validateCruise(cruise: BookingCruiseContext): string | null {
-  if (!ISO_DATE.test(cruise.date)) return "Choose your cruise date.";
-  if (!cruise.shipName.trim()) return "Tell us which ship you are arriving on.";
+function isCalendarDate(date: string): boolean {
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+  );
+}
+
+export function validateCruise(cruise: BookingCruiseContext, now = new Date()): string | null {
+  if (!cruise || typeof cruise.date !== "string") return "Choose your cruise date.";
+  if (!ISO_DATE.test(cruise.date) || !isCalendarDate(cruise.date)) return "Choose your cruise date.";
+  if (cruise.date < todayIsoLocal(now)) {
+    return "Please choose today or a future cruise date.";
+  }
+  if (typeof cruise.shipName !== "string" || !cruise.shipName.trim()) {
+    return "Tell us which ship you are arriving on.";
+  }
   return null;
 }
 

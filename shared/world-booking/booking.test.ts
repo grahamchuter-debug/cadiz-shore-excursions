@@ -21,6 +21,7 @@ import {
   productRequiresPassengers,
 } from "./index";
 import type { BookableProductConfig } from "./types";
+import { validateCruise as validateCruiseDate } from "./validate";
 import { cadizBookingCore } from "../destinations/cadiz";
 
 const brand = destinationBrandFromCore(cadizBookingCore);
@@ -149,4 +150,24 @@ test("child pricing remains needs_confirmation on catalogue", () => {
 test("typed product config still satisfies BookableProductConfig", () => {
   const sample: BookableProductConfig = value;
   assert.equal(sample.destinationId, "cadiz");
+});
+
+test("validateCruise rejects past or impossible cruise dates and accepts today onwards", () => {
+  const now = new Date(2026, 9, 3, 12, 0, 0);
+  const cruise = (date: string) => ({
+    date,
+    shipName: "Celebrity Ascent",
+    shipSlug: "celebrity-ascent",
+    cruiseLine: "Celebrity Cruises",
+    isCustomShip: false,
+    scheduleMatched: true,
+  });
+  assert.equal(validateCruiseDate(cruise("2026-10-02"), now), "Please choose today or a future cruise date.");
+  assert.equal(validateCruiseDate(cruise("2020-01-01"), now), "Please choose today or a future cruise date.");
+  assert.equal(validateCruiseDate(cruise("2026-10-03"), now), null);
+  assert.equal(validateCruiseDate(cruise("2026-10-04"), now), null);
+  assert.equal(validateCruiseDate(cruise("2099-02-30"), now), "Choose your cruise date.");
+  assert.equal(validateCruiseDate(cruise("2099-13-01"), now), "Choose your cruise date.");
+  assert.equal(validateCruiseDate(cruise(""), now), "Choose your cruise date.");
+  assert.equal(validateCruiseDate(cruise("2028-02-29"), now), null);
 });
