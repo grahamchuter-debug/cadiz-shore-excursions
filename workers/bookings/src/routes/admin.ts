@@ -10,6 +10,7 @@ import { findBookingProduct } from "../../../../shared/destinations/catalogue";
 import { formatHumanBookingDate, guestCountLabel } from "../../../../shared/world-booking";
 import type { BookingPassenger } from "../../../../shared/world-booking/types";
 import { authenticateAccessRequest } from "../access-auth";
+import { reconcileBookingStripeFinance } from "../stripe-reconcile";
 import { enteredCustomerName, paymentRecordNameIfDifferent } from "../customer-name";
 import { getBookingByReference, listAdminBookings, type BookingListRow, type BookingRow } from "../db";
 import { formatMajorMoneyForEmail } from "../logic";
@@ -393,8 +394,21 @@ function bookingDetails(booking: BookingRow, guestsLabel: string, amountLabel: s
 }
 
 async function bookingPage(reference: string, url: URL, env: Env, actor: string): Promise<Response> {
-  const booking = await getBookingByReference(env, reference);
+  let booking = await getBookingByReference(env, reference);
   if (!booking) return errorPage("Booking not found", `No booking with reference ${reference}.`, 404, actor);
+
+  if (
+    url.searchParams.get("reconcile") === "1" &&
+    booking.payment_status === "paid" &&
+    booking.stripe_reconciliation_status !== "reconciled"
+  ) {
+    try {
+      await reconcileBookingStripeFinance(env, booking);
+      booking = (await getBookingByReference(env, reference)) ?? booking;
+    } catch (err) {
+      console.warn("admin_stripe_reconcile_failed", String(err));
+    }
+  }
 
   const product = findBookingProduct(booking.product_id);
   const guestsLabel = product ? guestCountLabel(product, guestsFromBooking(booking)) : String(booking.guest_count);
