@@ -210,7 +210,11 @@ test("Cadiz customer emails never mention Corfu in the footer", () => {
 test("Antigua confirmation emails include the exact stored cancellation deadline", () => {
   const product = findAntiguaBookingProduct("the-antiguan-experience");
   assert.ok(product?.cancellationPolicy);
+  assert.equal(product.cancellationPolicy?.timeZone, "America/Antigua");
   assert.equal(product.pricing.currency, "USD");
+  assert.equal(product.pricing.pricePerGuest, 109);
+  assert.equal(calculateBookingQuote(product, { adults: 1, children: 0, infants: 0 }).amountCents, 10900);
+  assert.equal(calculateBookingQuote(product, { adults: 2, children: 0, infants: 0 }).amountCents, 21800);
   const brandAntigua = destinationBrandFromCore(antiguaBookingCore);
   const cruise = {
     date: "2027-03-15",
