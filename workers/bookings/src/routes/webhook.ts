@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
+import { findBookingProduct } from "../../../../shared/destinations/catalogue";
 import { jsonResponse } from "../cors";
-import { claimEvent, eventAlreadyProcessed, getBookingByPaymentIntentId } from "../db";
+import { claimEvent, eventAlreadyProcessed, getBookingByPaymentIntentId, getBookingByReference } from "../db";
 import { deliverOutboxForBooking } from "../email";
 import {
   fulfillCheckoutSession,
@@ -13,6 +14,11 @@ import { enqueuePostPaymentNotifications } from "../notify";
 import { syncBookingsToOps } from "../ops-sync";
 import { createStripe } from "../stripe";
 import { StripeModeError } from "../stripe-guard";
+import {
+  expectedSupplierCostCents,
+  markStripeReconciliationPending,
+  reconcileBookingStripeFinance,
+} from "../stripe-reconcile";
 
 async function scheduleOutbox(env: Env, reference: string, ctx?: ExecutionContext): Promise<void> {
   const run = deliverOutboxForBooking(env, reference);
@@ -68,8 +74,28 @@ export async function handleStripeWebhook(request: Request, env: Env, ctx?: Exec
         const session = event.data.object as Stripe.Checkout.Session;
         const booking = await fulfillCheckoutSession(env, session);
         if (booking) {
-          await enqueuePostPaymentNotifications(env, booking);
+          const product = findBookingProduct(booking.product_id);
+          const supplierCost =
+            booking.supplier_cost_cents ??
+            expectedSupplierCostCents(booking, product?.expectedSupplierCostPerPayingGuestCents);
+          await markStripeReconciliationPending(env, booking.booking_reference, supplierCost);
+          const fresh = (await getBookingByReference(env, booking.booking_reference)) ?? booking;
+          await reconcileBookingStripeFinance(env, fresh, { supplierCostCents: supplierCost });
+          await enqueuePostPaymentNotifications(env, fresh);
           await scheduleOutbox(env, booking.booking_reference, ctx);
+        }
+        break;
+      }
+      case "charge.updated":
+      case "charge.succeeded": {
+        const charge = event.data.object as Stripe.Charge;
+        const paymentIntentId =
+          typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id ?? null;
+        if (paymentIntentId) {
+          const booking = await getBookingByPaymentIntentId(env, paymentIntentId);
+          if (booking && booking.payment_status === "paid" && booking.stripe_reconciliation_status !== "reconciled") {
+            await reconcileBookingStripeFinance(env, booking);
+          }
         }
         break;
       }

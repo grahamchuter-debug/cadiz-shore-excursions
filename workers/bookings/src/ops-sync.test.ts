@@ -25,15 +25,15 @@ function payload(sessionId: string) {
     guests: { adults: 1, children: 0, infants: 0 },
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2099-06-15",
-      shipName: "Celebrity Ascent",
-      shipSlug: "celebrity-ascent",
-      cruiseLine: "Celebrity Cruises",
+      date: "2026-12-30",
+      shipName: "MSC Magnifica",
+      shipSlug: "msc-magnifica",
+      cruiseLine: "MSC Cruises",
       isCustomShip: false,
-      scheduleMatched: false,
+      scheduleMatched: true,
     },
     confirmationAcknowledged: true,
-    clientDisplayedTotalCents: 8800,
+    clientDisplayedTotalCents: 9800,
   };
 }
 
@@ -57,7 +57,7 @@ function mockStripe() {
       },
     },
     refunds: {
-      create: async () => ({ id: "re_test_1", status: "succeeded", amount: 8800 }),
+      create: async () => ({ id: "re_test_1", status: "succeeded", amount: 9800 }),
     },
     webhooks: {
       constructEventAsync: async (payloadText: string) => JSON.parse(payloadText),
@@ -139,10 +139,10 @@ test("a paid booking is pushed once as a signed snapshot without passenger detai
   const booking = push.json.booking;
   assert.equal(booking.reference, reference);
   assert.equal(booking.productId, "seville-on-your-own");
-  assert.equal(booking.serviceDate, "2099-06-15");
+  assert.equal(booking.serviceDate, "2026-12-30");
   assert.equal(booking.status, "requested");
   assert.equal(booking.paymentStatus, "paid");
-  assert.equal(booking.amountTotal, "88.00");
+  assert.equal(booking.amountTotal, "98.00");
   assert.equal(booking.currency, "EUR");
   assert.equal(booking.refundedAmount, null);
   assert.equal(booking.supplierConfirmation, null);
@@ -249,7 +249,7 @@ test("declining pushes the refunded, declined state", async () => {
   const booking = ops.pushed.at(-1)?.json.booking;
   assert.equal(booking?.status, "supplier_declined");
   assert.equal(booking?.paymentStatus, "refunded");
-  assert.equal(booking?.refundedAmount, "88.00");
+  assert.equal(booking?.refundedAmount, "98.00");
   assert.equal(booking?.supplierConfirmation, null);
   setStripeFactoryForTests(null);
 });

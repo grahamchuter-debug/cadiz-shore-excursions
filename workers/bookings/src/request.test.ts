@@ -26,19 +26,19 @@ function createTestEnv(overrides: Record<string, unknown> = {}): Env {
   } as unknown as Env;
 }
 
-function payload(sessionId: string, guests = { adults: 2, children: 0, infants: 0 }, total = 17600) {
+function payload(sessionId: string, guests = { adults: 2, children: 0, infants: 0 }, total = 19600) {
   return {
     productId: "seville-on-your-own",
     bookingSessionId: sessionId,
     guests,
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2099-06-15",
-      shipName: "Celebrity Ascent",
-      shipSlug: "celebrity-ascent",
-      cruiseLine: "Celebrity Cruises",
+      date: "2026-12-30",
+      shipName: "MSC Magnifica",
+      shipSlug: "msc-magnifica",
+      cruiseLine: "MSC Cruises",
       isCustomShip: false,
-      scheduleMatched: false,
+      scheduleMatched: true,
     },
     confirmationAcknowledged: true,
     clientDisplayedTotalCents: total,
@@ -124,7 +124,7 @@ test("checkout fails closed when a live Stripe secret is supplied", async () => 
     DB: createMemoryD1(),
   } as unknown as Env;
   const response = await worker.fetch(
-    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-live-key", { adults: 4, children: 0, infants: 0 }, 35200)),
+    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-live-key", { adults: 4, children: 0, infants: 0 }, 39200)),
     env,
   );
   const data = await response.json();
@@ -167,7 +167,7 @@ function mockStripe(options?: { paid?: boolean; refundStatus?: string }) {
         return {
           id: `re_test_${refunds}`,
           status: options?.refundStatus ?? "succeeded",
-          amount: 35200,
+          amount: 39200,
         };
       },
     },
@@ -189,7 +189,7 @@ test("Stripe TEST checkout uses server price and is idempotent", async () => {
     OPERATOR_TEST_TOKEN: "op-test",
     DB: createMemoryD1(),
   } as unknown as Env;
-  const body = payload("sess-checkout-1", { adults: 4, children: 0, infants: 0 }, 35200);
+  const body = payload("sess-checkout-1", { adults: 4, children: 0, infants: 0 }, 39200);
   const first = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
   const firstJson = await first.json();
   assert.equal(firstJson.ok, true);
@@ -232,7 +232,7 @@ test("webhook payment success marks requested, never confirmed", async () => {
     STRIPE_WEBHOOK_SECRET: "whsec_mock",
     DB: createMemoryD1(),
   } as unknown as Env;
-  const body = payload("sess-hook", { adults: 1, children: 0, infants: 0 }, 8800);
+  const body = payload("sess-hook", { adults: 1, children: 0, infants: 0 }, 9800);
   const created = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
   const createdJson = await created.json();
   const event = {
@@ -299,7 +299,7 @@ test("webhook never replaces the entered lead name with Stripe's cardholder name
     mockStripe();
     const env = createTestEnv({ STRIPE_WEBHOOK_SECRET: "whsec_mock" });
     const created = await worker.fetch(
-      jsonReq("http://bookings.test/api/bookings/checkout", payload(`sess-name-${label}`, { adults: 2, children: 0, infants: 0 }, 17600)),
+      jsonReq("http://bookings.test/api/bookings/checkout", payload(`sess-name-${label}`, { adults: 2, children: 0, infants: 0 }, 19600)),
       env,
     );
     const createdJson = await created.json();
@@ -348,7 +348,7 @@ test("GET session does not fulfil a paid Stripe session", async () => {
     STRIPE_SECRET_KEY: "sk_test_mock",
     DB: createMemoryD1(),
   } as unknown as Env;
-  const body = payload("sess-get-paid", { adults: 2, children: 0, infants: 0 }, 17600);
+  const body = payload("sess-get-paid", { adults: 2, children: 0, infants: 0 }, 19600);
   const created = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
   const createdJson = await created.json();
   const session = await worker.fetch(
@@ -376,7 +376,7 @@ test("operator confirm does not refund; operator decline refunds the TEST paymen
     OPERATOR_TEST_TOKEN: "op-test",
     DB: createMemoryD1(),
   } as unknown as Env;
-  const body = payload("sess-op", { adults: 4, children: 0, infants: 0 }, 35200);
+  const body = payload("sess-op", { adults: 4, children: 0, infants: 0 }, 39200);
   const created = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
   const createdJson = await created.json();
   assert.equal(createdJson.ok, true);
@@ -407,7 +407,7 @@ test("operator confirm does not refund; operator decline refunds the TEST paymen
     ...env,
     DB: createMemoryD1(),
   } as unknown as Env;
-  const created2 = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-op-2", { adults: 4, children: 0, infants: 0 }, 35200)), declineEnv);
+  const created2 = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-op-2", { adults: 4, children: 0, infants: 0 }, 39200)), declineEnv);
   const created2Json = await created2.json();
   const stored2 = mock.sessions.get(created2Json.sessionId);
   assert.ok(stored2);
@@ -477,7 +477,7 @@ test("BOOKINGS_ENABLED=false stops Checkout", async () => {
     DB: createMemoryD1(),
   } as unknown as Env;
   const response = await worker.fetch(
-    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-kill", { adults: 2, children: 0, infants: 0 }, 17600)),
+    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-kill", { adults: 2, children: 0, infants: 0 }, 19600)),
     env,
   );
   const data = await response.json();
@@ -523,7 +523,7 @@ test("live Checkout is blocked by Cadiz code gate even when unlock is missing", 
     DB: createMemoryD1(),
   } as unknown as Env;
   const response = await worker.fetch(
-    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-live-block", { adults: 1, children: 0, infants: 0 }, 8800)),
+    jsonReq("http://bookings.test/api/bookings/checkout", payload("sess-live-block", { adults: 1, children: 0, infants: 0 }, 9800)),
     env,
   );
   const data = await response.json();
@@ -689,7 +689,7 @@ test("malformed or empty checkout requests return controlled errors before any d
   const mock = mockStripe();
   const { db, statements } = recordingD1();
   const env = createTestEnv({ DB: db });
-  const valid = payload("sess-shape", { adults: 2, children: 0, infants: 0 }, 17600);
+  const valid = payload("sess-shape", { adults: 2, children: 0, infants: 0 }, 19600);
   const rawBody = (body: string) =>
     new Request("http://bookings.test/api/bookings/checkout", {
       method: "POST",
@@ -716,7 +716,7 @@ test("malformed or empty checkout requests return controlled errors before any d
     ["negative guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: -1, children: 0, infants: 0 } }), "guests.adults"],
     ["passengers not an array", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: "nope" }), "passengers"],
     ["passenger missing passport field", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: [{ fullName: "A B" }] }), "passengers.0.passportNumber"],
-    ["total as a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, clientDisplayedTotalCents: "17600" }), "clientDisplayedTotalCents"],
+    ["total as a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, clientDisplayedTotalCents: "19600" }), "clientDisplayedTotalCents"],
   ];
 
   for (const [label, request, field] of cases) {
@@ -825,7 +825,7 @@ const SESSION_RESPONSE_KEYS = [
 test("public booking-status response carries booking details for the success page but no customer personal data", async () => {
   mockStripe();
   const env = createTestEnv({ STRIPE_WEBHOOK_SECRET: "whsec_mock" });
-  const body = payload("sess-status-pii", { adults: 2, children: 0, infants: 0 }, 17600);
+  const body = payload("sess-status-pii", { adults: 2, children: 0, infants: 0 }, 19600);
   const created = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", body), env);
   const createdJson = await created.json();
   const event = {
@@ -865,10 +865,10 @@ test("public booking-status response carries booking details for the success pag
     assert.equal(data.payment_status, "paid");
     assert.equal(data.bookingFinalised, true);
     assert.equal(data.productName, "Seville On Your Own — Plaza de España & Free Time");
-    assert.equal(data.cruiseDate, "2099-06-15");
-    assert.equal(data.shipName, "Celebrity Ascent");
+    assert.equal(data.cruiseDate, "2026-12-30");
+    assert.equal(data.shipName, "MSC Magnifica");
     assert.equal(data.guestCount, 2);
-    assert.equal(data.amountTotal, 17600);
+    assert.equal(data.amountTotal, 19600);
     assert.equal(data.currency, "EUR");
     const serialised = JSON.stringify(data);
     for (const personal of ["Alex Traveller", "alex@example.com", "+447700900123", "Card Holder", "card@example.com", "+34600000000"]) {
@@ -878,5 +878,17 @@ test("public booking-status response carries booking details for the success pag
 
   const refOnly = await (await worker.fetch(new Request(`http://bookings.test/api/bookings/session?ref=${createdJson.reference}`), env)).json();
   assert.equal(refOnly.sessionId, null, "a reference alone must not reveal the Stripe Checkout Session id");
+  setStripeFactoryForTests(null);
+});
+
+test("checkout rejects an unverified 30 December departure", async () => {
+  mockStripe();
+  const env = createTestEnv();
+  const iona = payload("sess-iona");
+  iona.cruise = { ...iona.cruise, shipName: "Iona", shipSlug: "iona", cruiseLine: "P & O Cruises" };
+  const response = await worker.fetch(jsonReq("http://bookings.test/api/bookings/checkout", iona), env);
+  const data = await response.json();
+  assert.equal(response.status, 400);
+  assert.equal(data.code, "DEPARTURE");
   setStripeFactoryForTests(null);
 });

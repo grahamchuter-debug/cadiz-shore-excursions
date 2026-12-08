@@ -56,7 +56,7 @@ export function renderEmailHtml(heading: string, lines: string[]): string {
 
 export async function sendViaResend(
   env: EmailEnv,
-  args: { to: string; subject: string; text: string; html: string },
+  args: { to: string; subject: string; text: string; html: string; fromName?: string },
 ): Promise<ProviderSendResult> {
   const apiKey = env.RESEND_API_KEY?.trim();
   if (!apiKey) {
@@ -65,7 +65,10 @@ export async function sendViaResend(
 
   let from: string;
   try {
-    from = formatEmailFrom(env);
+    const address = (env.EMAIL_FROM ?? "").trim();
+    const name = (args.fromName || env.EMAIL_FROM_NAME || "Cadiz Shore Excursions").trim();
+    from = address.includes("<") ? address : `${name} <${address}>`;
+    if (!address) throw new Error("EMAIL_FROM is required (verified sender address)");
   } catch (err) {
     return { accepted: false, error: String(err) };
   }
@@ -120,7 +123,7 @@ async function deliverOneRow(env: EmailEnv, row: EmailOutboxRow): Promise<void> 
   const claimed = await claimEmailOutboxForSend(env, row.id);
   if (!claimed) return;
 
-  let payload: { to?: string; subject?: string; text?: string; html?: string; heading?: string };
+  let payload: { to?: string; subject?: string; text?: string; html?: string; heading?: string; fromName?: string };
   try {
     payload = JSON.parse(row.payload_json || "{}") as typeof payload;
   } catch {
@@ -139,7 +142,7 @@ async function deliverOneRow(env: EmailEnv, row: EmailOutboxRow): Promise<void> 
   const html = payload.html || renderEmailHtml(payload.heading || subject, text.split("\n"));
 
   try {
-    const result = await sendViaResend(env, { to, subject, text, html });
+    const result = await sendViaResend(env, { to, subject, text, html, fromName: payload.fromName });
     if (!result.accepted) {
       console.error("ops_alert", { kind: "email_send_failed", outboxKind: row.kind, bookingReference: row.booking_reference });
       await markEmailOutboxFailed(env, row.id, result.error);

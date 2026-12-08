@@ -73,12 +73,22 @@ export const CADIZ_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     name: "Seville On Your Own — Plaza de España & Free Time",
     durationLabel: "Approximately 8 hours",
     bookingMode: "request",
+    customerCheckout: "direct",
+    requiresVerifiedDeparture: true,
+    supplierProductCode: "EUCZSEVSHUTTLE",
+    cancellationPolicy: {
+      kind: "days_before_service_date",
+      days: 14,
+      timeZone: "Europe/Madrid",
+      customerParagraph:
+        "You can cancel for a full refund more than 14 days before the excursion. From 14 days before the excursion, the payment is not refunded, unless we cannot provide it.",
+    },
     availability: "live",
     bookingPath: "/book/seville-on-your-own",
     receivedPath: "/book/seville-on-your-own/received",
     confirmedPath: "/book/seville-on-your-own/received",
     productPath: "/shore-excursions/seville-on-your-own",
-    pricing: flatPerAdult(88),
+    pricing: flatPerAdult(98),
     ageBands: CADIZ_AGE_BANDS,
     capacity: CADIZ_TRIAL_CAPACITY,
     requiredCustomerFields: ["name", "email", "phone"],
@@ -88,7 +98,9 @@ export const CADIZ_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     schedulePortSlug: "cadiz",
     pendingCommercialRules: [...SHARED_PENDING],
     supplierReferenceNotes: [
-      "SEG source: Seville Shuttle from Cadiz with Plaza Espana and Free Time.",
+      "SEG source: Seville Shuttle from Cadiz with Plaza Espana and Free Time. Product code EUCZSEVSHUTTLE. SEG reference 572854.",
+      "SEG cancellation (terms checked 2026-12-06): fully refundable outside of 14 days before the tour date; non-refundable beginning on the 14th day, unless the excursion description sets a stricter rule. This description does not.",
+      "Direct checkout only when the published call fits the tour: same-day window of at least 8 hours, or an overnight call with a published arrival. Do not book unpublished or untimed calls.",
       "Internal confidence only — supplier displays ~4.9/5 from 11 ratings. Do not publish as first-party Cadiz Shore Excursions reviews without attribution approval.",
     ],
   },
@@ -111,6 +123,13 @@ export const CADIZ_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     requiredPassengerFields: ["fullName", "passportNumber", "dateOfBirth", "nationality"],
     supplier: OPERATIONS,
     paymentSettlement: REQUEST_SETTLEMENT,
+    cancellationPolicy: {
+      kind: "days_before_service_date",
+      days: 14,
+      timeZone: "Europe/Madrid",
+      customerParagraph:
+        "You can cancel for a full refund more than 14 days before the excursion. From 14 days before the excursion, the payment is not refunded, unless we cannot provide it.",
+    },
     schedulePortSlug: "cadiz",
     pendingCommercialRules: [
       ...SHARED_PENDING,

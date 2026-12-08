@@ -1,5 +1,4 @@
-import { cadizBookingCore } from "../../../shared/destinations/cadiz";
-import { findCadizBookingProduct } from "../../../shared/destinations/cadiz-products";
+import { bookingCoreFor, findBookingProduct } from "../../../shared/destinations/catalogue";
 import {
   confirmedCustomerEmail,
   declinedCustomerEmail,
@@ -31,7 +30,9 @@ type NotifyEnv = {
   SITE_BASE_URL?: string;
 };
 
-const destinationBrand = destinationBrandFromCore(cadizBookingCore);
+function brandFor(product: NonNullable<ReturnType<typeof findBookingProduct>>) {
+  return destinationBrandFromCore(bookingCoreFor(product));
+}
 
 function guestsFromBooking(booking: BookingRow) {
   return {
@@ -52,13 +53,29 @@ function cruiseFromBooking(booking: BookingRow) {
   };
 }
 
+function cancellationDeadlineFromBooking(booking: BookingRow) {
+  return {
+    label: booking.cancellation_display_label,
+    local: booking.cancellation_deadline_local,
+    timeZone: booking.cancellation_deadline_timezone,
+    paragraph: (() => {
+      try {
+        const policy = booking.cancellation_policy_json ? JSON.parse(booking.cancellation_policy_json) : null;
+        return policy?.customerParagraph ?? null;
+      } catch {
+        return null;
+      }
+    })(),
+  };
+}
+
 /**
  * Enqueue ops + customer request emails after trusted payment fulfilment.
  * Safe to call on webhook retries: unique (reference, kind) prevents duplicates.
  */
 export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: BookingRow): Promise<void> {
   try {
-    const product = findCadizBookingProduct(booking.product_id);
+    const product = findBookingProduct(booking.product_id);
     if (!product) {
       console.error("ops_alert", { kind: "unknown_product_after_payment", reference: booking.booking_reference });
       return;
@@ -68,6 +85,7 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
     const guests = guestsFromBooking(booking);
     const cruise = cruiseFromBooking(booking);
 
+    const cancellationDeadline = cancellationDeadlineFromBooking(booking);
     const customer = requestedCustomerEmail({
       reference: booking.booking_reference,
       product,
@@ -75,13 +93,15 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
       guests,
       amountLabel,
       customerName: enteredCustomerName(booking),
-      brand: destinationBrand,
+      brand: brandFor(product),
+      cancellationDeadline,
     });
     const insertedCustomer = await enqueueEmailOutbox(env, {
       bookingReference: booking.booking_reference,
       kind: "customer_requested",
       payload: {
         to: booking.customer_email,
+        fromName: brandFor(product).siteName,
         subject: customer.subject,
         heading: customer.customerHeading,
         text: renderCustomerBookingEmailText(customer.shell),
@@ -127,14 +147,16 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
       operationalNotes: booking.operational_notes ?? undefined,
       reviewUrl,
       passengerDetailsCount,
+      cancellationDeadline,
     });
     const insertedOps = await enqueueEmailOutbox(env, {
       bookingReference: booking.booking_reference,
       kind: "ops_request",
       payload: {
         to: product.supplier.notificationEmail,
+        fromName: brandFor(product).siteName,
         subject: ops.subject,
-        heading: "NEW CADIZ BOOKING REQUEST",
+        heading: product.destinationId === "cadiz" ? "NEW CADIZ BOOKING REQUEST" : `NEW ${product.destinationId === "laspalmas" ? "LAS PALMAS" : product.destinationId.toUpperCase()} BOOKING REQUEST`,
         text: renderOpsRequestEmailText(ops.shell),
         html: renderOpsRequestEmailHtml(ops.shell),
       },
@@ -160,7 +182,7 @@ export async function enqueuePostPaymentNotifications(env: NotifyEnv, booking: B
 
 export async function enqueueConfirmationEmail(env: NotifyEnv, booking: BookingRow): Promise<void> {
   try {
-    const product = findCadizBookingProduct(booking.product_id);
+    const product = findBookingProduct(booking.product_id);
     if (!product) return;
     const mail = confirmedCustomerEmail({
       reference: booking.booking_reference,
@@ -169,13 +191,14 @@ export async function enqueueConfirmationEmail(env: NotifyEnv, booking: BookingR
       guests: guestsFromBooking(booking),
       amountLabel: formatMajorMoneyForEmail(Math.round(booking.amount_total_cents / 100), booking.currency),
       customerName: enteredCustomerName(booking),
-      brand: destinationBrand,
+      brand: brandFor(product),
     });
     await enqueueEmailOutbox(env, {
       bookingReference: booking.booking_reference,
       kind: "customer_confirmed",
       payload: {
         to: booking.customer_email,
+        fromName: brandFor(product).siteName,
         subject: mail.subject,
         heading: mail.customerHeading,
         text: renderCustomerBookingEmailText(mail.shell),
@@ -189,7 +212,7 @@ export async function enqueueConfirmationEmail(env: NotifyEnv, booking: BookingR
 
 export async function enqueueDeclineEmail(env: NotifyEnv, booking: BookingRow, amountLabel: string): Promise<void> {
   try {
-    const product = findCadizBookingProduct(booking.product_id);
+    const product = findBookingProduct(booking.product_id);
     if (!product) return;
     const mail = declinedCustomerEmail({
       reference: booking.booking_reference,
@@ -199,13 +222,14 @@ export async function enqueueDeclineEmail(env: NotifyEnv, booking: BookingRow, a
       amountLabel,
       customerName: enteredCustomerName(booking),
       refundState: booking.payment_status === "refunded" ? "refunded" : "refund_pending",
-      brand: destinationBrand,
+      brand: brandFor(product),
     });
     await enqueueEmailOutbox(env, {
       bookingReference: booking.booking_reference,
       kind: "customer_declined",
       payload: {
         to: booking.customer_email,
+        fromName: brandFor(product).siteName,
         subject: mail.subject,
         heading: mail.customerHeading,
         text: renderCustomerBookingEmailText(mail.shell),

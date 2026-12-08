@@ -19,7 +19,7 @@ import {
   type OpsSyncMode,
 } from "../../../shared/world-booking/ops-sync";
 import { enteredCustomerName } from "./customer-name";
-import type { BookingRow } from "./db";
+import { isInternalTestBooking, type BookingRow } from "./db";
 import { buildAdminBookingUrl, operatorPortalBaseUrl } from "./operator-tokens";
 
 export type OpsSyncEnv = {
@@ -65,6 +65,7 @@ export type OpsSyncBookingRow = Pick<
   | "status"
   | "payment_status"
   | "passengers_count"
+  | "internal_test"
   | "created_at"
   | "updated_at"
 >;
@@ -144,7 +145,7 @@ async function loadSyncInputs(env: OpsSyncEnv) {
       `SELECT b.booking_reference, b.product_id, b.product_name, b.cruise_date, b.ship_name, b.guest_count,
               b.adults, b.children, b.infants, b.amount_total_cents, b.currency, b.customer_name,
               b.customer_email, b.customer_phone, b.operational_notes, b.payload_json, b.status,
-              b.payment_status, b.passengers_count, b.created_at, b.updated_at
+              b.payment_status, b.passengers_count, b.internal_test, b.created_at, b.updated_at
        FROM bookings b
        WHERE b.status NOT IN ('draft', 'payment_pending', 'payment_failed')
        ORDER BY b.created_at ASC`,
@@ -228,6 +229,11 @@ export async function syncBookingsToOps(
     for (const booking of inputs.bookings) {
       if (summary.attempted >= MAX_PUSHES_PER_RUN) break;
       if (options.reference && booking.booking_reference !== options.reference) continue;
+      // Keep internal dress-rehearsal bookings auditable in the site back office,
+      // but do not push them into the central commercial performance ledger yet.
+      if (isInternalTestBooking({ internal_test: booking.internal_test ?? 0, operational_notes: booking.operational_notes })) {
+        continue;
+      }
 
       const snapshot = buildOpsSnapshot(env, booking, {
         confirmation: inputs.confirmation.get(booking.booking_reference) ?? null,

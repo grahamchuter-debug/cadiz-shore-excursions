@@ -1,5 +1,5 @@
-import { cadizBookingCore } from "../../../../shared/destinations/cadiz";
-import { findCadizBookingProduct } from "../../../../shared/destinations/cadiz-products";
+import { bookingCoreFor, checkoutClosedReason, checkoutReturnOrigin, findBookingProduct } from "../../../../shared/destinations/catalogue";
+import { departureError } from "../../../../shared/destinations/departure-check";
 import {
   assertClientTotalMatches,
   calculateBookingQuote,
@@ -9,6 +9,7 @@ import {
   partySize,
   productRequiresPassengers,
   sellingPricePerGuest,
+  usesFlatGuestPricing,
   bookingPayloadForStorage,
   validateCruise,
   validateCustomer,
@@ -24,8 +25,42 @@ import {
 } from "../db";
 import { bookingsAreEnabled, liveCheckoutBlock } from "../live-gate";
 import { encryptPassengers, PassengerCryptoError } from "../passenger-crypto";
+import { deadlineColumns, deadlineFromProduct, emptyStripeFinanceColumns } from "../booking-deadline";
+import { expectedSupplierCostCents } from "../stripe-reconcile";
 import { createStripe } from "../stripe";
 import { assertStripeTestSecret, StripeModeError } from "../stripe-guard";
+
+function stripeLineItems(
+  product: NonNullable<ReturnType<typeof findBookingProduct>>,
+  guests: { adults: number; children: number; infants: number },
+  currency: string,
+  description: string,
+  flatUnitCents: number,
+) {
+  const item = (name: string, quantity: number, unitCents: number) => ({
+    quantity,
+    price_data: {
+      currency,
+      unit_amount: unitCents,
+      product_data: { name: name.slice(0, 120), description: description.slice(0, 500) },
+    },
+  });
+  if (usesFlatGuestPricing(product)) return [item(product.name, partySize(guests), flatUnitCents)];
+  const lines = [];
+  if (guests.adults > 0) lines.push(item(`${product.name} — adult`, guests.adults, Math.round(product.pricing.adultAmount * 100)));
+  if (guests.children > 0 && product.pricing.childAmount != null && product.pricing.childPricingStatus === "priced") {
+    lines.push(item(`${product.name} — child`, guests.children, Math.round(product.pricing.childAmount * 100)));
+  }
+  if (
+    guests.infants > 0 &&
+    product.pricing.infantAmount != null &&
+    product.pricing.infantAmount > 0 &&
+    product.pricing.infantPricingStatus === "priced"
+  ) {
+    lines.push(item(`${product.name} — infant`, guests.infants, Math.round(product.pricing.infantAmount * 100)));
+  }
+  return lines;
+}
 
 function siteBaseUrl(env: Env): string {
   const raw = (env.SITE_BASE_URL || "http://localhost:3000").trim().replace(/\/$/, "");
@@ -79,10 +114,12 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
     console.warn(JSON.stringify({ ignored_client_price_or_redirect: true }));
   }
 
-  const product = findCadizBookingProduct(body.productId);
+  const product = findBookingProduct(body.productId);
   if (!product || product.bookingMode !== "request") {
     return jsonResponse({ ok: false, code: "UNKNOWN_PRODUCT", message: "This excursion cannot be requested here." }, 400);
   }
+  const closed = checkoutClosedReason(product);
+  if (closed) return jsonResponse({ ok: false, code: "CHECKOUT_CLOSED", message: closed }, 503);
 
   if (paymentsMode === "live") {
     const block = liveCheckoutBlock(env, product);
@@ -93,11 +130,20 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   if (customerError) return jsonResponse({ ok: false, code: "CUSTOMER", message: customerError }, 400);
   const cruiseError = validateCruise(body.cruise);
   if (cruiseError) return jsonResponse({ ok: false, code: "CRUISE", message: cruiseError }, 400);
+  const sailingError = departureError(product, body.cruise);
+  if (sailingError) return jsonResponse({ ok: false, code: "DEPARTURE", message: sailingError }, 400);
   const passengerError = validatePassengers(product, body.guests, body.passengers);
   if (passengerError) return jsonResponse({ ok: false, code: "PASSENGERS", message: passengerError }, 400);
   if (!body.confirmationAcknowledged) {
     return jsonResponse(
-      { ok: false, code: "CONSENT", message: "Please acknowledge that this is a request, not a confirmation." },
+      {
+        ok: false,
+        code: "CONSENT",
+        message:
+          product.customerCheckout === "direct"
+            ? "Please confirm the booking terms before payment."
+            : "Please acknowledge that this is a request, not a confirmation.",
+      },
       400,
     );
   }
@@ -106,6 +152,9 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   try {
     quote = calculateBookingQuote(product, body.guests);
     assertClientTotalMatches(quote, body.clientDisplayedTotalCents);
+    if (quote.pricingNeedsConfirmation) {
+      return jsonResponse({ ok: false, code: "PRICE", message: "This party cannot be priced yet. No payment was taken." }, 400);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Price could not be calculated.";
     return jsonResponse({ ok: false, code: "PRICE", message }, 400);
@@ -150,9 +199,9 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
     await markCheckoutCreateFailed(env, existing.booking_reference);
   }
 
-  const reference = createBookingReference(cadizBookingCore);
+  const reference = createBookingReference(bookingCoreFor(product));
   const now = new Date().toISOString();
-  const origin = siteBaseUrl(env);
+  const origin = checkoutReturnOrigin(product, siteBaseUrl(env));
   const successUrl = `${origin}${product.receivedPath}?session_id={CHECKOUT_SESSION_ID}&ref=${encodeURIComponent(reference)}`;
   const cancelUrl = `${origin}${product.bookingPath}?step=pay`;
 
@@ -187,6 +236,25 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   const storagePayload = bookingPayloadForStorage(body);
   delete storagePayload.passengers;
 
+  const deadline = deadlineFromProduct(product, {
+    date: body.cruise.date,
+    shipName: body.cruise.shipName,
+    shipSlug: body.cruise.shipSlug,
+    arrival: body.cruise.arrival,
+    departure: body.cruise.departure,
+  });
+  const notes = body.customer.operationalNotes?.trim() || null;
+  const internalTest = notes && /\bINTERNAL TEST\b/i.test(notes) ? 1 : 0;
+  const supplierCost = expectedSupplierCostCents(
+    {
+      adults: body.guests.adults,
+      children: body.guests.children,
+      guest_count: guestCount,
+      product_id: product.id,
+    },
+    product.expectedSupplierCostPerPayingGuestCents,
+  );
+
   try {
     await insertBooking(env, {
       id: crypto.randomUUID(),
@@ -208,7 +276,7 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
       customer_name: body.customer.name.trim(),
       customer_email: body.customer.email.trim().toLowerCase(),
       customer_phone: body.customer.phone.trim(),
-      operational_notes: body.customer.operationalNotes?.trim() || null,
+      operational_notes: notes,
       status: "payment_pending",
       payment_status: "unpaid",
       stripe_checkout_session_id: null,
@@ -219,6 +287,11 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
       passengers_encrypted: passengersEncrypted,
       passengers_count: passengersCount,
       passengers_redacted_at: null,
+      ...deadlineColumns(deadline),
+      ...emptyStripeFinanceColumns(),
+      supplier_cost_cents: supplierCost,
+      contribution_cents: null,
+      internal_test: internalTest,
       created_at: now,
       updated_at: now,
     });
@@ -265,6 +338,12 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
     `${guestCount} guest${guestCount === 1 ? "" : "s"}`,
   ].join(" · ");
 
+  const lineItems = stripeLineItems(product, body.guests, quote.currency.toLowerCase(), lineDescription, unitAmountCents);
+  const chargedCents = lineItems.reduce((sum, line) => sum + line.quantity * line.price_data.unit_amount, 0);
+  if (chargedCents !== quote.amountCents) {
+    return jsonResponse({ ok: false, code: "PRICE", message: "The checkout total does not match the quoted price. No payment was taken." }, 400);
+  }
+
   try {
     const stripe = createStripe(env);
     const session = await stripe.checkout.sessions.create(
@@ -274,19 +353,7 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
         client_reference_id: reference,
         customer_email: body.customer.email.trim().toLowerCase(),
         customer_creation: "if_required",
-        line_items: [
-          {
-            quantity: guestCount,
-            price_data: {
-              currency: quote.currency.toLowerCase(),
-              unit_amount: unitAmountCents,
-              product_data: {
-                name: product.name.slice(0, 120),
-                description: lineDescription.slice(0, 500),
-              },
-            },
-          },
-        ],
+        line_items: lineItems,
         metadata,
         payment_intent_data: {
           metadata,
@@ -315,6 +382,15 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
       sessionId: session.id,
       status: "payment_pending",
       preview: paymentsMode !== "live",
+      cancellationDeadline: deadline
+        ? {
+            at: deadline.deadlineAt,
+            local: deadline.deadlineLocal,
+            timeZone: deadline.timeZone,
+            label: deadline.displayLabel,
+            paragraph: deadline.customerParagraph,
+          }
+        : null,
     });
   } catch (err) {
     if (err instanceof StripeModeError) {

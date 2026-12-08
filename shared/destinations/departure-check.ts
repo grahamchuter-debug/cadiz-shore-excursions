@@ -1,0 +1,59 @@
+import type { BookingCruiseContext, BookableProductConfig } from "../world-booking/types";
+import { verifiedDepartureError } from "./cadiz-departures";
+import { BELFAST_CAUSEWAY_DEPARTURE_KEYS } from "./belfast-departure-keys";
+import { DUBROVNIK_HIGHLIGHTS_DEPARTURE_KEYS } from "./dubrovnik-departure-keys";
+import { GIBRALTAR_ROCK_DEPARTURE_KEYS } from "./gibraltar-departure-keys";
+import { KIRKWALL_ORKNEY_CHARM_DEPARTURE_KEYS } from "./kirkwall-departure-keys";
+import { LASPALMAS_ROQUE_NUBLO_DEPARTURE_KEYS } from "./laspalmas-departure-keys";
+import { MALAGA_CAMINITO_DEPARTURE_KEYS } from "./malaga-departure-keys";
+import { PALMA_SOLLER_DEPARTURE_KEYS } from "./palma-departure-keys";
+
+export function slugifyShipName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
+}
+
+const CLOSED =
+  "This ship and date are not open for online booking. Choose a published departure for this excursion. No payment was taken.";
+
+function matchesKey(keys: readonly string[], cruise: Pick<BookingCruiseContext, "date" | "shipName" | "shipSlug">): boolean {
+  const name = cruise.shipName.trim().toLowerCase();
+  const slug = cruise.shipSlug.trim().toLowerCase();
+  return keys.some((item) => {
+    const split = item.indexOf("|");
+    const date = item.slice(0, split);
+    const ship = item.slice(split + 1);
+    if (date !== cruise.date) return false;
+    const shipSlug = slugifyShipName(ship);
+    return ship === name || shipSlug === slug || shipSlug === name;
+  });
+}
+
+export function departureError(
+  product: Pick<BookableProductConfig, "id" | "destinationId" | "requiresVerifiedDeparture">,
+  cruise: Pick<BookingCruiseContext, "date" | "shipName" | "shipSlug" | "isCustomShip">,
+): string | null {
+  if (!product.requiresVerifiedDeparture) return null;
+  if (cruise.isCustomShip || cruise.shipSlug === "not-listed") return CLOSED;
+  if (product.destinationId === "malaga" && product.id === "caminito-del-rey") {
+    return matchesKey(MALAGA_CAMINITO_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "palma" && product.id === "soller-valldemossa") {
+    return matchesKey(PALMA_SOLLER_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "laspalmas" && product.id === "gran-canaria-and-roque-nublo") {
+    return matchesKey(LASPALMAS_ROQUE_NUBLO_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "kirkwall" && product.id === "orkney-charm-highlights-tour") {
+    return matchesKey(KIRKWALL_ORKNEY_CHARM_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "gibraltar" && product.id === "rock-of-gibraltar-tour") {
+    return matchesKey(GIBRALTAR_ROCK_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "dubrovnik" && product.id === "dubrovnik-highlights") {
+    return matchesKey(DUBROVNIK_HIGHLIGHTS_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "belfast" && product.id === "giants-causeway-from-belfast-cruise-port") {
+    return matchesKey(BELFAST_CAUSEWAY_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  return verifiedDepartureError(product, cruise);
+}

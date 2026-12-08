@@ -40,13 +40,13 @@ test("Cadiz Seville products use flat per-adult EUR pricing", () => {
     assert.equal(product.capacity.maxGuestsPerBookingSource, "approved");
     assert.equal(product.bookingMode, "request");
   }
-  assert.equal(sellingPricePerGuest(value), 88);
+  assert.equal(sellingPricePerGuest(value), 98);
   assert.equal(sellingPricePerGuest(overall), 229);
 });
 
-test("authoritative totals: 1 × 88, 2 × 229", () => {
-  assert.equal(calculateBookingQuote(value, { adults: 1, children: 0, infants: 0 }).amountMajor, 88);
-  assert.equal(calculateBookingQuote(value, { adults: 2, children: 0, infants: 0 }).amountMajor, 176);
+test("authoritative totals: 1 × 98, 2 × 229", () => {
+  assert.equal(calculateBookingQuote(value, { adults: 1, children: 0, infants: 0 }).amountMajor, 98);
+  assert.equal(calculateBookingQuote(value, { adults: 2, children: 0, infants: 0 }).amountMajor, 196);
   assert.equal(calculateBookingQuote(overall, { adults: 1, children: 0, infants: 0 }).amountMajor, 229);
   assert.equal(calculateBookingQuote(overall, { adults: 2, children: 0, infants: 0 }).amountMajor, 458);
 });

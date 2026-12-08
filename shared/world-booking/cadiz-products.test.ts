@@ -19,7 +19,10 @@ test("cadiz catalogue has exactly two request products at authoritative EUR pric
   assert.ok(overall);
   assert.equal(value!.pricing.currency, "EUR");
   assert.equal(overall!.pricing.currency, "EUR");
-  assert.equal(value!.pricing.pricePerGuest, 88);
+  assert.equal(value!.pricing.pricePerGuest, 98);
+  assert.equal(value!.customerCheckout, "direct");
+  assert.equal(value!.requiresVerifiedDeparture, true);
+  assert.equal(value!.supplierProductCode, "EUCZSEVSHUTTLE");
   assert.equal(overall!.pricing.pricePerGuest, 229);
   assert.equal(cadizBookingCore.currencyCode, "EUR");
 });

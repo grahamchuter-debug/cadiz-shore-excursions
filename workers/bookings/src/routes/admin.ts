@@ -5,7 +5,8 @@
  * Passenger decryption is audited before plaintext is rendered; if the audit
  * write fails, passenger details are withheld.
  */
-import { findCadizBookingProduct } from "../../../../shared/destinations/cadiz-products";
+import { findVerifiedSupplierDeparture } from "../../../../shared/destinations/cadiz-departures";
+import { findBookingProduct } from "../../../../shared/destinations/catalogue";
 import { formatHumanBookingDate, guestCountLabel } from "../../../../shared/world-booking";
 import type { BookingPassenger } from "../../../../shared/world-booking/types";
 import { authenticateAccessRequest } from "../access-auth";
@@ -343,8 +344,16 @@ function bookingDetails(booking: BookingRow, guestsLabel: string, amountLabel: s
     ["Tour date", formatHumanBookingDate(booking.cruise_date)],
     ["Ship", booking.ship_name],
     ["Guests", guestsLabel],
-    ["Customer (lead passenger)", enteredCustomerName(booking) || "Not supplied"],
   ];
+  const verifiedDeparture = findVerifiedSupplierDeparture(
+    booking.cruise_date,
+    booking.ship_name,
+    booking.ship_slug || "",
+  );
+  if (verifiedDeparture) {
+    rows.splice(4, 0, ["Departure", `${verifiedDeparture.departureTime} local time`]);
+  }
+  rows.push(["Customer (lead passenger)", enteredCustomerName(booking) || "Not supplied"]);
   const paymentName = paymentRecordNameIfDifferent(booking);
   if (paymentName) rows.push(["Name on payment record", paymentName]);
   rows.push(
@@ -354,6 +363,31 @@ function bookingDetails(booking: BookingRow, guestsLabel: string, amountLabel: s
     ["Stripe payment", booking.stripe_payment_intent_id ?? "Not recorded"],
     ["Booked", booking.created_at],
   );
+  if (booking.cancellation_display_label || booking.cancellation_deadline_local) {
+    rows.push([
+      "Free cancellation until",
+      booking.cancellation_display_label?.replace(/^Free cancellation until\s+/i, "") ||
+        `${booking.cancellation_deadline_local?.replace("T", " ")} (${booking.cancellation_deadline_timezone})`,
+    ]);
+  }
+  if (booking.stripe_reconciliation_status) {
+    const currency = booking.stripe_fx_currency || booking.currency;
+    const money = (cents: number | null) =>
+      cents == null ? "—" : formatMajorMoneyForEmail(Math.round(cents / 100), currency);
+    rows.push(
+      ["Stripe reconciliation", booking.stripe_reconciliation_status],
+      ["Gross / fee / net", `${money(booking.stripe_gross_cents)} / ${money(booking.stripe_fee_cents)} / ${money(booking.stripe_net_cents)}`],
+      ["Funds available", booking.stripe_available_on ?? "Pending"],
+      ["Balance transaction", booking.stripe_balance_transaction_id ?? "Not recorded"],
+      ["Payout status", booking.stripe_payout_status ?? "Unknown"],
+    );
+    if (booking.contribution_cents != null) {
+      rows.push(["Contribution after fees", money(booking.contribution_cents)]);
+    }
+  }
+  if (booking.internal_test === 1 || /\bINTERNAL TEST\b/i.test(booking.operational_notes ?? "")) {
+    rows.push(["Internal test", "Yes — exclude from commercial performance reporting"]);
+  }
   if (booking.operational_notes?.trim()) rows.push(["Customer notes", booking.operational_notes.trim()]);
   return `<dl>${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`;
 }
@@ -362,7 +396,7 @@ async function bookingPage(reference: string, url: URL, env: Env, actor: string)
   const booking = await getBookingByReference(env, reference);
   if (!booking) return errorPage("Booking not found", `No booking with reference ${reference}.`, 404, actor);
 
-  const product = findCadizBookingProduct(booking.product_id);
+  const product = findBookingProduct(booking.product_id);
   const guestsLabel = product ? guestCountLabel(product, guestsFromBooking(booking)) : String(booking.guest_count);
   const amountLabel = formatMajorMoneyForEmail(Math.round(booking.amount_total_cents / 100), booking.currency);
   const path = bookingPath(booking.booking_reference);
@@ -393,9 +427,17 @@ async function bookingPage(reference: string, url: URL, env: Env, actor: string)
   const passengersHtml = await passengersSection(booking, env, actor);
   const auditEntries = await listOperatorAudit(env, booking.booking_reference, 25);
 
+  const verifiedDeparture = findVerifiedSupplierDeparture(
+    booking.cruise_date,
+    booking.ship_name,
+    booking.ship_slug || "",
+  );
+  const fulfilmentNote = verifiedDeparture
+    ? `Book ${verifiedDeparture.supplier} ${verifiedDeparture.supplierProductCode} for ${booking.ship_name} on ${formatHumanBookingDate(booking.cruise_date)}, departing ${verifiedDeparture.departureTime} local time. Supplier availability was manually verified by ${verifiedDeparture.verifiedBy}.`
+    : "Check availability with the local supplier before confirming.";
   const actionsHtml = isAwaitingDecision(booking)
     ? `<h2>Action</h2>
-       <p class="muted">Check availability with the local supplier before confirming.</p>
+       <p class="muted">${escapeHtml(fulfilmentNote)}</p>
        <div class="actions">
          <form method="POST" action="${path}/confirm"><button class="btn btn-primary" type="submit">Confirm booking</button></form>
          <a class="btn btn-danger" href="${path}?step=decline">Decline &amp; refund…</a>

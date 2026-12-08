@@ -31,6 +31,26 @@ export type BookingRow = {
   passengers_encrypted: string | null;
   passengers_count: number;
   passengers_redacted_at: string | null;
+  cancellation_deadline_at: string | null;
+  cancellation_deadline_local: string | null;
+  cancellation_deadline_timezone: string | null;
+  cancellation_policy_json: string | null;
+  cancellation_reference_local: string | null;
+  cancellation_display_label: string | null;
+  stripe_charge_id: string | null;
+  stripe_balance_transaction_id: string | null;
+  stripe_gross_cents: number | null;
+  stripe_fee_cents: number | null;
+  stripe_net_cents: number | null;
+  stripe_fx_currency: string | null;
+  stripe_available_on: string | null;
+  stripe_payout_status: string | null;
+  stripe_reconciliation_status: string | null;
+  stripe_reconciled_at: string | null;
+  stripe_reconciliation_error: string | null;
+  supplier_cost_cents: number | null;
+  contribution_cents: number | null;
+  internal_test: number;
   created_at: string;
   updated_at: string;
 };
@@ -45,8 +65,14 @@ export async function insertBooking(env: DbEnv, row: BookingRow): Promise<void> 
       unit_amount_cents, amount_total_cents, currency, customer_name, customer_email,
       customer_phone, operational_notes, status, payment_status, stripe_checkout_session_id,
       stripe_payment_intent_id, stripe_refund_id, idempotency_key, payload_json,
-      passengers_encrypted, passengers_count, passengers_redacted_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      passengers_encrypted, passengers_count, passengers_redacted_at,
+      cancellation_deadline_at, cancellation_deadline_local, cancellation_deadline_timezone,
+      cancellation_policy_json, cancellation_reference_local, cancellation_display_label,
+      stripe_charge_id, stripe_balance_transaction_id, stripe_gross_cents, stripe_fee_cents, stripe_net_cents,
+      stripe_fx_currency, stripe_available_on, stripe_payout_status, stripe_reconciliation_status,
+      stripe_reconciled_at, stripe_reconciliation_error, supplier_cost_cents, contribution_cents, internal_test,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       row.id,
@@ -79,6 +105,26 @@ export async function insertBooking(env: DbEnv, row: BookingRow): Promise<void> 
       row.passengers_encrypted,
       row.passengers_count,
       row.passengers_redacted_at,
+      row.cancellation_deadline_at,
+      row.cancellation_deadline_local,
+      row.cancellation_deadline_timezone,
+      row.cancellation_policy_json,
+      row.cancellation_reference_local,
+      row.cancellation_display_label,
+      row.stripe_charge_id,
+      row.stripe_balance_transaction_id,
+      row.stripe_gross_cents,
+      row.stripe_fee_cents,
+      row.stripe_net_cents,
+      row.stripe_fx_currency,
+      row.stripe_available_on,
+      row.stripe_payout_status,
+      row.stripe_reconciliation_status,
+      row.stripe_reconciled_at,
+      row.stripe_reconciliation_error,
+      row.supplier_cost_cents,
+      row.contribution_cents,
+      row.internal_test,
       row.created_at,
       row.updated_at,
     )
@@ -402,4 +448,47 @@ export async function markEmailOutboxFailed(env: DbEnv, outboxId: string, error:
   )
     .bind(error.slice(0, 500), now, now, outboxId)
     .run();
+}
+
+
+export async function updateBookingCancellationDeadline(
+  env: DbEnv,
+  bookingReference: string,
+  deadline: {
+    cancellation_deadline_at: string | null;
+    cancellation_deadline_local: string | null;
+    cancellation_deadline_timezone: string | null;
+    cancellation_policy_json: string | null;
+    cancellation_reference_local: string | null;
+    cancellation_display_label: string | null;
+  },
+): Promise<void> {
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE bookings
+     SET cancellation_deadline_at = ?,
+         cancellation_deadline_local = ?,
+         cancellation_deadline_timezone = ?,
+         cancellation_policy_json = ?,
+         cancellation_reference_local = ?,
+         cancellation_display_label = ?,
+         updated_at = ?
+     WHERE booking_reference = ?`,
+  )
+    .bind(
+      deadline.cancellation_deadline_at,
+      deadline.cancellation_deadline_local,
+      deadline.cancellation_deadline_timezone,
+      deadline.cancellation_policy_json,
+      deadline.cancellation_reference_local,
+      deadline.cancellation_display_label,
+      now,
+      bookingReference,
+    )
+    .run();
+}
+
+export function isInternalTestBooking(booking: Pick<BookingRow, "internal_test" | "operational_notes">): boolean {
+  if (booking.internal_test === 1) return true;
+  return /\bINTERNAL TEST\b/i.test(booking.operational_notes ?? "");
 }

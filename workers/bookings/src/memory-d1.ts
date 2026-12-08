@@ -37,6 +37,26 @@ export function createMemoryD1(): D1Database {
       passengers_encrypted: row.passengers_encrypted ?? null,
       passengers_count: row.passengers_count ?? 0,
       passengers_redacted_at: row.passengers_redacted_at ?? null,
+      cancellation_deadline_at: row.cancellation_deadline_at ?? null,
+      cancellation_deadline_local: row.cancellation_deadline_local ?? null,
+      cancellation_deadline_timezone: row.cancellation_deadline_timezone ?? null,
+      cancellation_policy_json: row.cancellation_policy_json ?? null,
+      cancellation_reference_local: row.cancellation_reference_local ?? null,
+      cancellation_display_label: row.cancellation_display_label ?? null,
+      stripe_charge_id: row.stripe_charge_id ?? null,
+      stripe_balance_transaction_id: row.stripe_balance_transaction_id ?? null,
+      stripe_gross_cents: row.stripe_gross_cents ?? null,
+      stripe_fee_cents: row.stripe_fee_cents ?? null,
+      stripe_net_cents: row.stripe_net_cents ?? null,
+      stripe_fx_currency: row.stripe_fx_currency ?? null,
+      stripe_available_on: row.stripe_available_on ?? null,
+      stripe_payout_status: row.stripe_payout_status ?? null,
+      stripe_reconciliation_status: row.stripe_reconciliation_status ?? null,
+      stripe_reconciled_at: row.stripe_reconciled_at ?? null,
+      stripe_reconciliation_error: row.stripe_reconciliation_error ?? null,
+      supplier_cost_cents: row.supplier_cost_cents ?? null,
+      contribution_cents: row.contribution_cents ?? null,
+      internal_test: row.internal_test ?? 0,
     };
   }
 
@@ -107,7 +127,8 @@ export function createMemoryD1(): D1Database {
     }
 
     if (sql.startsWith("INSERT INTO bookings")) {
-      // Supports legacy 29-value inserts and new 32-value inserts (encrypted passengers).
+      // 32 = encrypted passengers; 55 = cancellation + Stripe finance columns.
+      const hasFinanceCols = v.length >= 55;
       const hasPassengerCols = v.length >= 32;
       const row: BookingRow = {
         id: String(v[0]),
@@ -140,8 +161,28 @@ export function createMemoryD1(): D1Database {
         passengers_encrypted: hasPassengerCols ? ((v[27] as string | null) ?? null) : null,
         passengers_count: hasPassengerCols ? Number(v[28] ?? 0) : 0,
         passengers_redacted_at: hasPassengerCols ? ((v[29] as string | null) ?? null) : null,
-        created_at: String(hasPassengerCols ? v[30] : v[27]),
-        updated_at: String(hasPassengerCols ? v[31] : v[28]),
+        cancellation_deadline_at: hasFinanceCols ? ((v[30] as string | null) ?? null) : null,
+        cancellation_deadline_local: hasFinanceCols ? ((v[31] as string | null) ?? null) : null,
+        cancellation_deadline_timezone: hasFinanceCols ? ((v[32] as string | null) ?? null) : null,
+        cancellation_policy_json: hasFinanceCols ? ((v[33] as string | null) ?? null) : null,
+        cancellation_reference_local: hasFinanceCols ? ((v[34] as string | null) ?? null) : null,
+        cancellation_display_label: hasFinanceCols ? ((v[35] as string | null) ?? null) : null,
+        stripe_charge_id: hasFinanceCols ? ((v[36] as string | null) ?? null) : null,
+        stripe_balance_transaction_id: hasFinanceCols ? ((v[37] as string | null) ?? null) : null,
+        stripe_gross_cents: hasFinanceCols ? ((v[38] as number | null) ?? null) : null,
+        stripe_fee_cents: hasFinanceCols ? ((v[39] as number | null) ?? null) : null,
+        stripe_net_cents: hasFinanceCols ? ((v[40] as number | null) ?? null) : null,
+        stripe_fx_currency: hasFinanceCols ? ((v[41] as string | null) ?? null) : null,
+        stripe_available_on: hasFinanceCols ? ((v[42] as string | null) ?? null) : null,
+        stripe_payout_status: hasFinanceCols ? ((v[43] as string | null) ?? null) : null,
+        stripe_reconciliation_status: hasFinanceCols ? ((v[44] as string | null) ?? null) : null,
+        stripe_reconciled_at: hasFinanceCols ? ((v[45] as string | null) ?? null) : null,
+        stripe_reconciliation_error: hasFinanceCols ? ((v[46] as string | null) ?? null) : null,
+        supplier_cost_cents: hasFinanceCols ? ((v[47] as number | null) ?? null) : null,
+        contribution_cents: hasFinanceCols ? ((v[48] as number | null) ?? null) : null,
+        internal_test: hasFinanceCols ? Number(v[49] ?? 0) : 0,
+        created_at: String(hasFinanceCols ? v[50] : hasPassengerCols ? v[30] : v[27]),
+        updated_at: String(hasFinanceCols ? v[51] : hasPassengerCols ? v[31] : v[28]),
       };
       if ([...bookings.values()].some((item) => item.idempotency_key === row.idempotency_key)) {
         throw new Error("UNIQUE constraint failed: idempotency_key");
@@ -216,6 +257,55 @@ export function createMemoryD1(): D1Database {
         row.updated_at = now;
       }
       return null;
+    }
+
+    if (sql.startsWith("UPDATE bookings") && sql.includes("cancellation_deadline_at = ?")) {
+      const row = bookings.get(String(v[7]));
+      if (row) {
+        row.cancellation_deadline_at = (v[0] as string | null) ?? null;
+        row.cancellation_deadline_local = (v[1] as string | null) ?? null;
+        row.cancellation_deadline_timezone = (v[2] as string | null) ?? null;
+        row.cancellation_policy_json = (v[3] as string | null) ?? null;
+        row.cancellation_reference_local = (v[4] as string | null) ?? null;
+        row.cancellation_display_label = (v[5] as string | null) ?? null;
+        row.updated_at = String(v[6]);
+      }
+      return null;
+    }
+
+    if (sql.startsWith("UPDATE bookings") && sql.includes("stripe_reconciliation_status = ?")) {
+      const row = bookings.get(String(v[14]));
+      if (row) {
+        if (v[0] != null) row.stripe_charge_id = String(v[0]);
+        if (v[1] != null) row.stripe_balance_transaction_id = String(v[1]);
+        if (v[2] != null) row.stripe_gross_cents = Number(v[2]);
+        if (v[3] != null) row.stripe_fee_cents = Number(v[3]);
+        if (v[4] != null) row.stripe_net_cents = Number(v[4]);
+        if (v[5] != null) row.stripe_fx_currency = String(v[5]);
+        if (v[6] != null) row.stripe_available_on = String(v[6]);
+        if (v[7] != null) row.stripe_payout_status = String(v[7]);
+        row.stripe_reconciliation_status = String(v[8]);
+        row.stripe_reconciled_at = (v[9] as string | null) ?? null;
+        row.stripe_reconciliation_error = (v[10] as string | null) ?? null;
+        if (v[11] != null) row.supplier_cost_cents = Number(v[11]);
+        if (v[12] != null) row.contribution_cents = Number(v[12]);
+        row.updated_at = String(v[13]);
+      }
+      return null;
+    }
+
+    if (sql.includes("FROM bookings") && sql.includes("stripe_reconciliation_status")) {
+      return allBookings()
+        .filter(
+          (item) =>
+            item.payment_status === "paid" &&
+            (item.stripe_reconciliation_status == null ||
+              item.stripe_reconciliation_status === "pending" ||
+              item.stripe_reconciliation_status === "failed"),
+        )
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at))
+        .slice(0, Number(v[0] ?? 25))
+        .map((item) => ({ booking_reference: item.booking_reference }));
     }
 
     if (sql.startsWith("UPDATE bookings") && sql.includes("SET status = ?")) {

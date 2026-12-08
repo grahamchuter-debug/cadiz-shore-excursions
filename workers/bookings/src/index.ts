@@ -5,8 +5,8 @@
  * Live requires LIVE_PAYMENTS_CODE_ENABLED + LIVE_PAYMENTS_UNLOCK + sk_live_ secret.
  * TEST and LIVE keys are never interchangeable. Corfu / Portofino / Villefranche are unchanged.
  */
-import { cadizBookingCore } from "../../../shared/destinations/cadiz";
-import { findCadizBookingProduct } from "../../../shared/destinations/cadiz-products";
+import { bookingCoreFor, findBookingProduct } from "../../../shared/destinations/catalogue";
+import { departureError } from "../../../shared/destinations/departure-check";
 import {
   assertClientTotalMatches,
   calculateBookingQuote,
@@ -25,6 +25,7 @@ import { invalidCheckoutInputBody, readCheckoutInput } from "./checkout-input";
 import { corsHeaders, jsonResponse, withCors } from "./cors";
 import { formatMajorMoneyForEmail } from "./logic";
 import { syncBookingsToOps } from "./ops-sync";
+import { reconcilePendingStripeFinance } from "./stripe-reconcile";
 import { handleAdminRequest, isAdminPath } from "./routes/admin";
 import { handleCreateCheckout } from "./routes/checkout";
 import { handleOperatorConfirm, handleOperatorDecline } from "./routes/operator";
@@ -91,7 +92,12 @@ const worker = {
   },
 
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(syncBookingsToOps(env));
+    ctx.waitUntil(
+      (async () => {
+        await reconcilePendingStripeFinance(env);
+        await syncBookingsToOps(env);
+      })(),
+    );
   },
 } satisfies ExportedHandler<Env>;
 
@@ -152,7 +158,7 @@ async function handlePreviewRequest(request: Request, env: Env): Promise<Respons
   }
   const body = input.body;
 
-  const product = findCadizBookingProduct(body.productId);
+  const product = findBookingProduct(body.productId);
   if (!product || product.bookingMode !== "request") {
     return jsonResponse({ ok: false, code: "UNKNOWN_PRODUCT", message: "This excursion cannot be requested here." }, 400);
   }
@@ -161,8 +167,20 @@ async function handlePreviewRequest(request: Request, env: Env): Promise<Respons
   if (customerError) return jsonResponse({ ok: false, code: "CUSTOMER", message: customerError }, 400);
   const cruiseError = validateCruise(body.cruise);
   if (cruiseError) return jsonResponse({ ok: false, code: "CRUISE", message: cruiseError }, 400);
+  const sailingError = departureError(product, body.cruise);
+  if (sailingError) return jsonResponse({ ok: false, code: "DEPARTURE", message: sailingError }, 400);
   if (!body.confirmationAcknowledged) {
-    return jsonResponse({ ok: false, code: "CONSENT", message: "Please acknowledge that this is a request, not a confirmation." }, 400);
+    return jsonResponse(
+      {
+        ok: false,
+        code: "CONSENT",
+        message:
+          product.customerCheckout === "direct"
+            ? "Please confirm the booking terms before payment."
+            : "Please acknowledge that this is a request, not a confirmation.",
+      },
+      400,
+    );
   }
 
   let quote;
@@ -188,7 +206,7 @@ async function handlePreviewRequest(request: Request, env: Env): Promise<Respons
     }
   }
 
-  const reference = createBookingReference(cadizBookingCore);
+  const reference = createBookingReference(bookingCoreFor(product));
   const idempotencyKey = createIdempotencyKey(
     checkoutIdempotencyMaterial({
       productId: product.id,
@@ -215,7 +233,7 @@ async function handlePreviewRequest(request: Request, env: Env): Promise<Respons
   previewMemory.set(reference, record);
   previewBySession.set(body.bookingSessionId, reference);
 
-  const destinationBrand = destinationBrandFromCore(cadizBookingCore);
+  const destinationBrand = destinationBrandFromCore(bookingCoreFor(product));
   const amountLabel = formatMajorMoneyForEmail(quote.amountMajor, quote.currency);
   const customerMail = requestedCustomerEmail({
     reference,

@@ -15,7 +15,7 @@
     "download-images": "node scripts/download-images.mjs",
     "deploy": "npm run build && wrangler deploy",
     "pages:deploy": "npm run build && wrangler pages deploy out --project-name=cadiz-shore-excursions",
-    "test:booking": "npx --yes tsx --test shared/world-booking/booking.test.ts shared/world-booking/cadiz-products.test.ts shared/world-booking/email.test.ts shared/world-booking/date-picker.test.ts workers/bookings/src/passenger-crypto.test.ts workers/bookings/src/request.test.ts workers/bookings/src/operator.test.ts workers/bookings/src/admin.test.ts workers/bookings/src/ops-sync.test.ts src/data/planner-recommendations.test.ts src/components/booking-engine/date-field.test.ts src/platform/booking/debug-tools.test.ts",
+    "test:booking": "npx --yes tsx --test shared/world-booking/cancellation.test.ts shared/world-booking/booking.test.ts shared/world-booking/cadiz-products.test.ts shared/destinations/cadiz-departures.test.ts shared/destinations/shared-checkout.test.ts shared/world-booking/email.test.ts shared/world-booking/date-picker.test.ts workers/bookings/src/passenger-crypto.test.ts workers/bookings/src/request.test.ts workers/bookings/src/operator.test.ts workers/bookings/src/admin.test.ts workers/bookings/src/ops-sync.test.ts workers/bookings/src/stripe-reconcile.test.ts src/data/planner-recommendations.test.ts src/components/booking-engine/date-field.test.ts src/platform/booking/debug-tools.test.ts",
     "bookings:dev": "wrangler dev --config workers/bookings/wrangler.jsonc --port 8788"
   },
   "engines": {

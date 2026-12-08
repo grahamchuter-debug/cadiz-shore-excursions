@@ -20,19 +20,19 @@ function jsonReq(url: string, body: unknown, extraHeaders: Record<string, string
   });
 }
 
-function payload(sessionId: string, guests = { adults: 1, children: 0, infants: 0 }, total = 8800) {
+function payload(sessionId: string, guests = { adults: 1, children: 0, infants: 0 }, total = 9800) {
   return {
     productId: "seville-on-your-own",
     bookingSessionId: sessionId,
     guests,
     customer: { name: "Alex Traveller", email: "alex@example.com", phone: "+447700900123" },
     cruise: {
-      date: "2099-06-15",
-      shipName: "Celebrity Ascent",
-      shipSlug: "celebrity-ascent",
-      cruiseLine: "Celebrity Cruises",
+      date: "2026-12-30",
+      shipName: "MSC Magnifica",
+      shipSlug: "msc-magnifica",
+      cruiseLine: "MSC Cruises",
       isCustomShip: false,
-      scheduleMatched: false,
+      scheduleMatched: true,
     },
     confirmationAcknowledged: true,
     clientDisplayedTotalCents: total,
@@ -62,7 +62,7 @@ function mockStripe() {
     refunds: {
       create: async () => {
         refunds += 1;
-        return { id: `re_test_${refunds}`, status: "succeeded", amount: 8800 };
+        return { id: `re_test_${refunds}`, status: "succeeded", amount: 9800 };
       },
     },
     webhooks: {

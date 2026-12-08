@@ -1,5 +1,5 @@
 import { paymentActionAfterDecline } from "../../../shared/world-booking";
-import { findCadizBookingProduct } from "../../../shared/destinations/cadiz-products";
+import { findBookingProduct } from "../../../shared/destinations/catalogue";
 import { getBookingByReference, updateBookingState } from "./db";
 import { deliverOutboxForBooking } from "./email";
 import { fulfillPaidBooking } from "./fulfill";
@@ -200,7 +200,7 @@ export async function declineBooking(
     return { ok: false, code: "NOT_FOUND", message: "Booking not found.", httpStatus: 404 };
   }
 
-  const product = findCadizBookingProduct(booking.product_id);
+  const product = findBookingProduct(booking.product_id);
   const settlement = product?.paymentSettlement ?? "charge_refund";
   if (paymentActionAfterDecline(settlement) !== "refund") {
     return { ok: false, code: "SETTLEMENT", message: "This product does not refund on decline.", httpStatus: 409 };

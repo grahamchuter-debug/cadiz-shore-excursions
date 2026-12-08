@@ -6,6 +6,10 @@
  * cannot be expressed as data.
  */
 
+import type { CustomerCancellationPolicy } from "./cancellation";
+
+export type { CustomerCancellationPolicy } from "./cancellation";
+
 export type BookingMode = "instant" | "request" | "enquire";
 
 /**
@@ -193,6 +197,42 @@ export type BookableProductConfig = {
   requiredPassengerFields?: readonly RequiredPassengerField[];
   supplier: SupplierRoute;
   paymentSettlement: PaymentSettlement;
+  /**
+   * Customer-facing checkout language. `direct` still uses the existing
+   * charge-then-fulfil path: payment is taken, Wow A Tour places the supplier
+   * booking, and a full refund follows if it cannot be provided.
+   * Omitted means `request`.
+   */
+  customerCheckout?: "direct" | "request";
+  /**
+   * Replaces the shared 14-day direct-checkout sentence for this product only.
+   * Omit it to keep that shared sentence.
+   */
+  customerCancellationParagraph?: string;
+  /**
+   * When true, checkout rejects any ship/date that is not a published call
+   * with enough time for this product. Custom ships are not accepted.
+   */
+  requiresVerifiedDeparture?: boolean;
+  /** Ops-only supplier product code. Never required in the UI. */
+  supplierProductCode?: string;
+  /**
+   * Ops-only first step in the supplier email when this destination has no
+   * hand-checked departure clock. Omitted products keep the generic steps.
+   */
+  fulfilmentInstruction?: string;
+  /**
+   * Approved customer cancellation policy. Required for live paid products so
+   * the exact deadline can be stored and shown before payment.
+   */
+  cancellationPolicy?: CustomerCancellationPolicy;
+  /**
+   * Expected supplier cost in minor units for the whole booking party when the
+   * cost is a known flat amount at checkout (for example Belfast £47/adult).
+   * Prefer computing via `expectedSupplierCostCents(product, guests)` helpers
+   * when age bands differ. Null/omitted means contribution stays pending.
+   */
+  expectedSupplierCostPerPayingGuestCents?: number;
   schedulePortSlug: string;
   pendingCommercialRules: readonly string[];
   /**

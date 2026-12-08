@@ -26,7 +26,7 @@
     "EMAIL_SENDING_ENABLED": "true",
     "EMAIL_FROM": "bookings@notifications.wowatour.com",
     "EMAIL_FROM_NAME": "Cadiz Shore Excursions",
-    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,https://cadizshoreexcursions.com,https://www.cadizshoreexcursions.com,https://cadiz-shore-excursions.pages.dev,https://116274e1.cadiz-shore-excursions.pages.dev",
+    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,https://cadizshoreexcursions.com,https://www.cadizshoreexcursions.com,https://cadiz-shore-excursions.pages.dev,https://116274e1.cadiz-shore-excursions.pages.dev,https://malagashoreexcursions.com,https://www.malagashoreexcursions.com,https://palmashoreexcursions.com,https://www.palmashoreexcursions.com,https://laspalmasshoreexcursions.com,https://www.laspalmasshoreexcursions.com,https://kirkwallshoreexcursions.com,https://www.kirkwallshoreexcursions.com,https://gibraltarshoreexcursions.com,https://www.gibraltarshoreexcursions.com,https://dubrovnikshoreexcursion.com,https://www.dubrovnikshoreexcursion.com,https://belfastcruiseexcursions.com,https://www.belfastcruiseexcursions.com",
     "SITE_BASE_URL": "https://cadizshoreexcursions.com",
     "ORIGINATING_SITE": "cadizshoreexcursions.com",
     "ORIGINATING_PORT": "Cadiz (Alfonso XIII)",
@@ -50,7 +50,7 @@
       "name": "cadiz-bookings-prod",
       "workers_dev": true,
       "triggers": {
-        "crons": []
+        "crons": ["*/5 * * * *"]
       },
       "services": [],
       "routes": [
@@ -74,7 +74,7 @@
         "EMAIL_SENDING_ENABLED": "true",
         "EMAIL_FROM": "bookings@notifications.wowatour.com",
         "EMAIL_FROM_NAME": "Cadiz Shore Excursions",
-        "CORS_ALLOWED_ORIGINS": "https://cadizshoreexcursions.com,https://www.cadizshoreexcursions.com,http://localhost:3000,http://127.0.0.1:3000",
+        "CORS_ALLOWED_ORIGINS": "https://cadizshoreexcursions.com,https://www.cadizshoreexcursions.com,https://malagashoreexcursions.com,https://www.malagashoreexcursions.com,https://palmashoreexcursions.com,https://www.palmashoreexcursions.com,https://laspalmasshoreexcursions.com,https://www.laspalmasshoreexcursions.com,https://kirkwallshoreexcursions.com,https://www.kirkwallshoreexcursions.com,https://gibraltarshoreexcursions.com,https://www.gibraltarshoreexcursions.com,https://dubrovnikshoreexcursion.com,https://www.dubrovnikshoreexcursion.com,https://belfastcruiseexcursions.com,https://www.belfastcruiseexcursions.com,http://localhost:3000,http://127.0.0.1:3000",
         "SITE_BASE_URL": "https://cadizshoreexcursions.com",
         "ORIGINATING_SITE": "cadizshoreexcursions.com",
         "ORIGINATING_PORT": "Cadiz (Alfonso XIII)",

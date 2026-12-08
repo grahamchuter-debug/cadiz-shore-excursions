@@ -37,9 +37,11 @@ test("customer email shell renders premium HTML without markdown artefacts", () 
     customerName: "Alex Traveller",
     brand,
   });
+  assert.match(mail.bodyLines.join("\n"), /Duration: Approximately 8 hours/);
   const html = renderCustomerBookingEmailHtml(mail.shell);
-  assert.match(html, /We've received your excursion request/);
-  assert.match(html, /Payment received · Awaiting confirmation/);
+  assert.match(html, /We've received your excursion booking/);
+  assert.match(html, /Payment received · Booking received/);
+  assert.match(html, /more than 14 days before the excursion/);
   assert.match(html, /Alex/);
   assert.match(html, /Monday, 15 June 2026/);
   assert.match(html, /hello@cadizshoreexcursions.com/);
@@ -113,9 +115,57 @@ test("confirmed and declined emails use status badges and refund wording", () =>
   assert.match(renderCustomerBookingEmailHtml(declined.shell), /refunded .* in full to your original payment method/i);
 });
 
+test("verified Magnifica departure is on the customer and supplier emails", () => {
+  const cruise = {
+    date: "2026-12-30",
+    shipName: "MSC Magnifica",
+    shipSlug: "msc-magnifica",
+    cruiseLine: "MSC Cruises",
+    isCustomShip: false,
+    scheduleMatched: true,
+  };
+  const guests = { adults: 2, children: 0, infants: 0 };
+  const received = requestedCustomerEmail({
+    reference: "W2CDZ-MAG1030",
+    product: past,
+    cruise,
+    guests,
+    amountLabel: "€196",
+    customerName: "Alex Traveller",
+    brand,
+  });
+  const confirmed = confirmedCustomerEmail({
+    reference: "W2CDZ-MAG1030",
+    product: past,
+    cruise,
+    guests,
+    amountLabel: "€196",
+    customerName: "Alex Traveller",
+    brand,
+  });
+  const ops = supplierRequestEmail({
+    reference: "W2CDZ-MAG1030",
+    product: past,
+    cruise,
+    guests,
+    amountLabel: "€196",
+  });
+  const receivedHtml = renderCustomerBookingEmailHtml(received.shell);
+  const confirmedHtml = renderCustomerBookingEmailHtml(confirmed.shell);
+  const opsHtml = renderOpsRequestEmailHtml(ops.shell);
+  for (const html of [receivedHtml, confirmedHtml, opsHtml]) {
+    assert.match(html, /Departure/);
+    assert.match(html, /10:30 local time/);
+  }
+  assert.match(opsHtml, /Book SEG EUCZSEVSHUTTLE for MSC Magnifica on Wednesday, 30 December 2026, departing 10:30 local time/);
+  assert.match(opsHtml, /manually verified by Graham/);
+  assert.doesNotMatch(receivedHtml, /manually verified by Graham/);
+  assert.doesNotMatch(confirmedHtml, /manually verified by Graham/);
+});
+
 test("flat per-guest pricing still applies", () => {
   assert.equal(usesFlatGuestPricing(past), true);
-  assert.equal(calculateBookingQuote(past, { adults: 4, children: 0, infants: 0 }).amountMajor, 352);
+  assert.equal(calculateBookingQuote(past, { adults: 4, children: 0, infants: 0 }).amountMajor, 392);
   assert.throws(
     () => calculateBookingQuote(past, { adults: 9, children: 0, infants: 0 }),
     (error: unknown) => error instanceof PricingError && error.code === "GUEST_LIMIT",

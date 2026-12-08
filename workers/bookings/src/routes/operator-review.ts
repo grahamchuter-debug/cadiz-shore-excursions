@@ -1,5 +1,6 @@
+import { findVerifiedSupplierDeparture } from "../../../../shared/destinations/cadiz-departures";
 import { formatHumanBookingDate, guestCountLabel } from "../../../../shared/world-booking";
-import { findCadizBookingProduct } from "../../../../shared/destinations/cadiz-products";
+import { findBookingProduct } from "../../../../shared/destinations/catalogue";
 import { enteredCustomerName } from "../customer-name";
 import { getBookingByReference, type BookingRow } from "../db";
 import { formatMajorMoneyForEmail } from "../logic";
@@ -121,6 +122,18 @@ async function loadPassengersHtml(booking: BookingRow, env: Env): Promise<string
   }
 }
 
+function departureRow(booking: BookingRow): string {
+  const found = findVerifiedSupplierDeparture(booking.cruise_date, booking.ship_name, booking.ship_slug || "");
+  if (!found) return "";
+  return `<div class="row"><div class="label">Departure</div><div class="value">${escapeHtml(`${found.departureTime} local time`)}</div></div>`;
+}
+
+function fulfilmentNote(booking: BookingRow): string {
+  const found = findVerifiedSupplierDeparture(booking.cruise_date, booking.ship_name, booking.ship_slug || "");
+  if (!found) return "Check availability with the local supplier before confirming.";
+  return `Book ${found.supplier} ${found.supplierProductCode} for ${booking.ship_name} on ${formatHumanBookingDate(booking.cruise_date)}, departing ${found.departureTime} local time. Supplier availability was manually verified by ${found.verifiedBy}.`;
+}
+
 async function bookingSummaryHtml(
   booking: BookingRow,
   amountLabel: string,
@@ -134,6 +147,7 @@ async function bookingSummaryHtml(
       <div class="row"><div class="label">Excursion</div><div class="value">${escapeHtml(booking.product_name)}</div></div>
       <div class="row"><div class="label">Date</div><div class="value">${escapeHtml(formatHumanBookingDate(booking.cruise_date))}</div></div>
       <div class="row"><div class="label">Ship</div><div class="value">${escapeHtml(booking.ship_name)}</div></div>
+      ${departureRow(booking)}
       <div class="row"><div class="label">Guests</div><div class="value">${escapeHtml(guestsLabel)}</div></div>
       <div class="row"><div class="label">Customer</div><div class="value">${escapeHtml(enteredCustomerName(booking))}</div></div>
       <div class="row"><div class="label">Email</div><div class="value">${escapeHtml(booking.customer_email)}</div></div>
@@ -206,7 +220,7 @@ export async function handleOperatorReviewPage(request: Request, env: Env): Prom
   const booking = await getBookingByReference(env, reference);
   if (!booking) return errorPage("Booking not found", "This booking could not be found.", 404);
 
-  const product = findCadizBookingProduct(booking.product_id);
+  const product = findBookingProduct(booking.product_id);
   const guestsLabel = product ? guestCountLabel(product, guestsFromBooking(booking)) : String(booking.guest_count);
   const amountLabel = formatMajorMoneyForEmail(Math.round(booking.amount_total_cents / 100), booking.currency);
   const summaryHtml = await bookingSummaryHtml(booking, amountLabel, guestsLabel, env);
@@ -267,7 +281,7 @@ export async function handleOperatorReviewPage(request: Request, env: Env): Prom
       <a class="btn btn-primary" href="/operator/review?ref=${encodeURIComponent(reference)}&amp;t=${encodeURIComponent(token)}&amp;step=confirm">Confirm booking</a>
       <a class="btn btn-danger" href="/operator/review?ref=${encodeURIComponent(reference)}&amp;t=${encodeURIComponent(token)}&amp;step=decline">Decline &amp; refund</a>
     </div>
-    <p class="muted" style="margin-top:18px;">Check availability with the local supplier before confirming. Declining will issue a full refund.</p>`,
+    <p class="muted" style="margin-top:18px;">${escapeHtml(fulfilmentNote(booking))} Declining will issue a full refund.</p>`,
   );
 }
 
