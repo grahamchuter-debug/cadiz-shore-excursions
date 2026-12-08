@@ -18,6 +18,7 @@ const ACTIVATED = [
   { id: "rock-of-gibraltar-tour", destination: "gibraltar" },
   { id: "dubrovnik-highlights", destination: "dubrovnik" },
   { id: "giants-causeway-from-belfast-cruise-port", destination: "belfast" },
+  { id: "the-antiguan-experience", destination: "antigua" },
 ] as const;
 
 test("every activated excursion declares an approved cancellation policy", () => {
@@ -74,6 +75,7 @@ test("14-day destinations become non-refundable at local midnight on day minus 1
     { id: "rock-of-gibraltar-tour", date: "2027-07-01", tz: "Europe/Gibraltar", deadlineLocal: "2027-06-17T00:00" },
     { id: "dubrovnik-highlights", date: "2027-08-15", tz: "Europe/Zagreb", deadlineLocal: "2027-08-01T00:00" },
     { id: "orkney-charm-highlights-tour", date: "2027-07-10", tz: "Europe/London", deadlineLocal: "2027-06-26T00:00" },
+    { id: "the-antiguan-experience", date: "2027-03-15", tz: "America/Antigua", deadlineLocal: "2027-03-01T00:00" },
   ] as const;
   for (const item of cases) {
     const product = findBookingProduct(item.id);

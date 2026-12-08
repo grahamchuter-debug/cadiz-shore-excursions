@@ -192,6 +192,7 @@ export async function enqueueConfirmationEmail(env: NotifyEnv, booking: BookingR
       amountLabel: formatMajorMoneyForEmail(Math.round(booking.amount_total_cents / 100), booking.currency),
       customerName: enteredCustomerName(booking),
       brand: brandFor(product),
+      cancellationDeadline: cancellationDeadlineFromBooking(booking),
     });
     await enqueueEmailOutbox(env, {
       bookingReference: booking.booking_reference,

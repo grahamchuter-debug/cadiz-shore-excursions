@@ -33,6 +33,7 @@ function opsDestinationName(destinationId: string): string {
   if (destinationId === "gibraltar") return "Gibraltar";
   if (destinationId === "dubrovnik") return "Dubrovnik";
   if (destinationId === "belfast") return "Belfast";
+  if (destinationId === "antigua") return "Antigua";
   return "Malaga";
 }
 
@@ -373,12 +374,14 @@ export function confirmedCustomerEmail(input: {
   customerName?: string;
   meetingInstructions?: string | null;
   brand: CustomerEmailShellInput["brand"];
+  cancellationDeadline?: CancellationDeadlineEmailFacts | null;
 }): RequestReceiptContent {
   const firstName = firstNameFromFullName(input.customerName ?? "");
   const guestsLabel = guestCountLabel(input.product, input.guests);
   const meetingCopy = input.meetingInstructions?.trim()
     ? input.meetingInstructions.trim()
     : "We'll send your meeting and joining information separately before your excursion.";
+  const cancelText = directCancellationSentence(input.product, input.cancellationDeadline);
 
   const shell: CustomerEmailShellInput = {
     brand: customerBrand(input.brand),
@@ -402,10 +405,11 @@ export function confirmedCustomerEmail(input: {
       cruise: input.cruise,
       guestsLabel,
       amountLabel: input.amountLabel,
+      cancellationDeadline: input.cancellationDeadline,
     }),
     closingParagraphs: [
       meetingCopy,
-      ...(input.product.customerCancellationParagraph ? [input.product.customerCancellationParagraph] : []),
+      cancelText,
       "If your cruise schedule changes, reply to this email with your booking reference and we'll help.",
     ],
   };
@@ -420,6 +424,7 @@ export function confirmedCustomerEmail(input: {
       shell.introParagraphs[0],
       ...shell.summaryRows.map((row) => `${row.label}: ${row.value}`),
       meetingCopy,
+      cancelText,
     ],
     shell,
   };

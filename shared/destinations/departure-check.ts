@@ -1,5 +1,6 @@
 import type { BookingCruiseContext, BookableProductConfig } from "../world-booking/types";
 import { verifiedDepartureError } from "./cadiz-departures";
+import { ANTIGUA_EXPERIENCE_DEPARTURE_KEYS } from "./antigua-departure-keys";
 import { BELFAST_CAUSEWAY_DEPARTURE_KEYS } from "./belfast-departure-keys";
 import { DUBROVNIK_HIGHLIGHTS_DEPARTURE_KEYS } from "./dubrovnik-departure-keys";
 import { GIBRALTAR_ROCK_DEPARTURE_KEYS } from "./gibraltar-departure-keys";
@@ -54,6 +55,9 @@ export function departureError(
   }
   if (product.destinationId === "belfast" && product.id === "giants-causeway-from-belfast-cruise-port") {
     return matchesKey(BELFAST_CAUSEWAY_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "antigua" && product.id === "the-antiguan-experience") {
+    return matchesKey(ANTIGUA_EXPERIENCE_DEPARTURE_KEYS, cruise) ? null : CLOSED;
   }
   return verifiedDepartureError(product, cruise);
 }

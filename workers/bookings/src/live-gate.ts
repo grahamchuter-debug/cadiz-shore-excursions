@@ -40,7 +40,7 @@ export function liveReadinessGaps(
   if (!secret.startsWith("sk_live_")) gaps.push("stripe_live_secret");
   if (!env.STRIPE_WEBHOOK_SECRET?.trim()) gaps.push("webhook_secret");
   if (product && product.destinationId !== "cadiz") {
-    if (!["malaga", "palma", "laspalmas", "kirkwall", "gibraltar", "dubrovnik", "belfast"].includes(product.destinationId)) gaps.push("site_base_url");
+    if (!["malaga", "palma", "laspalmas", "kirkwall", "gibraltar", "dubrovnik", "belfast", "antigua"].includes(product.destinationId)) gaps.push("site_base_url");
   } else if (!(env.SITE_BASE_URL || "").includes("cadizshoreexcursions.com")) gaps.push("site_base_url");
   if (!product || supplierRoutingIsPlaceholder(product)) gaps.push("supplier_routing");
   return gaps;
@@ -109,7 +109,7 @@ export function liveCheckoutBlock(
         message: "Live Checkout requires SITE_BASE_URL on cadizshoreexcursions.com. No payment was taken.",
       };
     }
-  } else if (!["malaga", "palma", "laspalmas", "kirkwall", "gibraltar", "dubrovnik", "belfast"].includes(product.destinationId)) {
+  } else if (!["malaga", "palma", "laspalmas", "kirkwall", "gibraltar", "dubrovnik", "belfast", "antigua"].includes(product.destinationId)) {
     return {
       code: "SITE_BASE_URL",
       message: "This destination is not configured for checkout. No payment was taken.",

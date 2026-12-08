@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { antiguaBookingCore } from "../destinations/antigua";
+import { findAntiguaBookingProduct } from "../destinations/antigua-products";
 import { cadizBookingCore } from "../destinations/cadiz";
 import { findCadizBookingProduct } from "../destinations/cadiz-products";
+import { computeCancellationDeadline } from "./cancellation";
 import {
   calculateBookingQuote,
   confirmedCustomerEmail,
@@ -202,4 +205,63 @@ test("Cadiz customer emails never mention Corfu in the footer", () => {
     assert.doesNotMatch(text, /Corfu/);
     assert.match(html, /Cadiz Shore Excursions<br>Cruise-first shore excursions/);
   }
+});
+
+test("Antigua confirmation emails include the exact stored cancellation deadline", () => {
+  const product = findAntiguaBookingProduct("the-antiguan-experience");
+  assert.ok(product?.cancellationPolicy);
+  assert.equal(product.pricing.currency, "USD");
+  const brandAntigua = destinationBrandFromCore(antiguaBookingCore);
+  const cruise = {
+    date: "2027-03-15",
+    shipName: "Test Ship",
+    shipSlug: "test-ship",
+    cruiseLine: "Test Line",
+    isCustomShip: false,
+    scheduleMatched: true,
+  };
+  const deadline = computeCancellationDeadline({ policy: product.cancellationPolicy, cruise });
+  assert.equal(deadline.deadlineLocal, "2027-03-01T00:00");
+  const facts = {
+    label: deadline.displayLabel,
+    local: deadline.deadlineLocal,
+    timeZone: deadline.timeZone,
+    paragraph: deadline.customerParagraph,
+  };
+  const receipt = requestedCustomerEmail({
+    reference: "W2ANU-TEST01",
+    product,
+    cruise,
+    guests: { adults: 2, children: 0, infants: 0 },
+    amountLabel: "$217.78",
+    customerName: "Alex Traveller",
+    brand: brandAntigua,
+    cancellationDeadline: facts,
+  });
+  const confirmed = confirmedCustomerEmail({
+    reference: "W2ANU-TEST01",
+    product,
+    cruise,
+    guests: { adults: 2, children: 0, infants: 0 },
+    amountLabel: "$217.78",
+    customerName: "Alex Traveller",
+    brand: brandAntigua,
+    cancellationDeadline: facts,
+  });
+  const ops = supplierRequestEmail({
+    reference: "W2ANU-TEST01",
+    product,
+    cruise,
+    guests: { adults: 2, children: 0, infants: 0 },
+    amountLabel: "$217.78",
+    cancellationDeadline: facts,
+  });
+  for (const mail of [receipt, confirmed]) {
+    const text = renderCustomerBookingEmailText(mail.shell);
+    assert.match(text, /Free cancellation until/);
+    assert.match(text, /1 March 2027 at 00:00 GMT-4/);
+  }
+  assert.match(ops.subject, /Antigua/);
+  assert.match(ops.body, /Customer cancellation deadline/);
+  assert.match(ops.body, /1 March 2027 at 00:00 GMT-4/);
 });

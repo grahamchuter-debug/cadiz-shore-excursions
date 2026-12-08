@@ -3,6 +3,8 @@ import { cadizBookingCore } from "./cadiz";
 import { findCadizBookingProduct } from "./cadiz-products";
 import { malagaBookingCore } from "./malaga";
 import { findMalagaBookingProduct } from "./malaga-products";
+import { antiguaBookingCore } from "./antigua";
+import { findAntiguaBookingProduct } from "./antigua-products";
 import { belfastBookingCore } from "./belfast";
 import { findBelfastBookingProduct } from "./belfast-products";
 import { dubrovnikBookingCore } from "./dubrovnik";
@@ -25,7 +27,8 @@ export function findBookingProduct(slugOrId: string): BookableProductConfig | un
     findKirkwallBookingProduct(slugOrId) ??
     findGibraltarBookingProduct(slugOrId) ??
     findDubrovnikBookingProduct(slugOrId) ??
-    findBelfastBookingProduct(slugOrId)
+    findBelfastBookingProduct(slugOrId) ??
+    findAntiguaBookingProduct(slugOrId)
   );
 }
 
@@ -37,6 +40,7 @@ export function bookingCoreFor(product: Pick<BookableProductConfig, "destination
   if (product.destinationId === "gibraltar") return gibraltarBookingCore;
   if (product.destinationId === "dubrovnik") return dubrovnikBookingCore;
   if (product.destinationId === "belfast") return belfastBookingCore;
+  if (product.destinationId === "antigua") return antiguaBookingCore;
   return cadizBookingCore;
 }
 
