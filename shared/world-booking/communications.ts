@@ -199,6 +199,9 @@ export function requestedCustomerEmail(input: {
           paragraphs: [
             "Your payment has been received and we're placing the booking with our local partner.",
             cancelText,
+            ...(input.product.customerMeetingInstructions
+              ? [input.product.customerMeetingInstructions]
+              : []),
           ],
         }
       : {
@@ -380,7 +383,9 @@ export function confirmedCustomerEmail(input: {
   const guestsLabel = guestCountLabel(input.product, input.guests);
   const meetingCopy = input.meetingInstructions?.trim()
     ? input.meetingInstructions.trim()
-    : "We'll send your meeting and joining information separately before your excursion.";
+    : input.product.customerMeetingInstructions?.trim()
+      ? input.product.customerMeetingInstructions.trim()
+      : "We'll send your meeting and joining information separately before your excursion.";
   const cancelText = directCancellationSentence(input.product, input.cancellationDeadline);
 
   const shell: CustomerEmailShellInput = {

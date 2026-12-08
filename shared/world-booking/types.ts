@@ -227,6 +227,11 @@ export type BookableProductConfig = {
    */
   cancellationPolicy?: CustomerCancellationPolicy;
   /**
+   * Customer-facing meeting point for the confirmation email.
+   * Operator names and supplier contacts stay in fulfilmentInstruction.
+   */
+  customerMeetingInstructions?: string;
+  /**
    * Expected supplier cost in minor units for the whole booking party when the
    * cost is a known flat amount at checkout (for example Belfast £47/adult).
    * Prefer computing via `expectedSupplierCostCents(product, guests)` helpers

@@ -260,8 +260,12 @@ test("Antigua confirmation emails include the exact stored cancellation deadline
     const text = renderCustomerBookingEmailText(mail.shell);
     assert.match(text, /Free cancellation until/);
     assert.match(text, /1 March 2027 at 00:00 GMT-4/);
+    assert.match(text, /Cheers Restaurant, Heritage Quay/);
+    assert.doesNotMatch(text, /Heavenly Tours|phoenixj|783 8649/);
   }
   assert.match(ops.subject, /Antigua/);
   assert.match(ops.body, /Customer cancellation deadline/);
   assert.match(ops.body, /1 March 2027 at 00:00 GMT-4/);
+  assert.match(ops.body, /Heavenly Tours/);
+  assert.match(ops.body, /phoenixj@heavenly-tours.com/);
 });
