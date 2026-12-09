@@ -34,6 +34,8 @@ function opsDestinationName(destinationId: string): string {
   if (destinationId === "dubrovnik") return "Dubrovnik";
   if (destinationId === "belfast") return "Belfast";
   if (destinationId === "antigua") return "Antigua";
+  if (destinationId === "ambercove") return "Amber Cove";
+  if (destinationId === "athens") return "Athens";
   return "Malaga";
 }
 

@@ -3,6 +3,10 @@ import { cadizBookingCore } from "./cadiz";
 import { findCadizBookingProduct } from "./cadiz-products";
 import { malagaBookingCore } from "./malaga";
 import { findMalagaBookingProduct } from "./malaga-products";
+import { amberCoveBookingCore } from "./amber-cove";
+import { findAmberCoveBookingProduct } from "./amber-cove-products";
+import { athensBookingCore } from "./athens";
+import { findAthensBookingProduct } from "./athens-products";
 import { antiguaBookingCore } from "./antigua";
 import { findAntiguaBookingProduct } from "./antigua-products";
 import { belfastBookingCore } from "./belfast";
@@ -28,7 +32,9 @@ export function findBookingProduct(slugOrId: string): BookableProductConfig | un
     findGibraltarBookingProduct(slugOrId) ??
     findDubrovnikBookingProduct(slugOrId) ??
     findBelfastBookingProduct(slugOrId) ??
-    findAntiguaBookingProduct(slugOrId)
+    findAntiguaBookingProduct(slugOrId) ??
+    findAmberCoveBookingProduct(slugOrId) ??
+    findAthensBookingProduct(slugOrId)
   );
 }
 
@@ -41,6 +47,8 @@ export function bookingCoreFor(product: Pick<BookableProductConfig, "destination
   if (product.destinationId === "dubrovnik") return dubrovnikBookingCore;
   if (product.destinationId === "belfast") return belfastBookingCore;
   if (product.destinationId === "antigua") return antiguaBookingCore;
+  if (product.destinationId === "ambercove") return amberCoveBookingCore;
+  if (product.destinationId === "athens") return athensBookingCore;
   return cadizBookingCore;
 }
 

@@ -195,6 +195,8 @@ export type BookableProductConfig = {
    * Empty / omitted = lead passenger contact only (Corfu default).
    */
   requiredPassengerFields?: readonly RequiredPassengerField[];
+  /** When set, checkout rejects the booking unless minimumAgeConfirmed is true. */
+  minimumAge?: number;
   supplier: SupplierRoute;
   paymentSettlement: PaymentSettlement;
   /**
@@ -294,6 +296,8 @@ export type CreateBookingRequestInput = {
   customer: BookingCustomer;
   cruise: BookingCruiseContext;
   confirmationAcknowledged: boolean;
+  /** Required when the product sets minimumAge. True means every guest meets that age. */
+  minimumAgeConfirmed?: boolean;
   clientDisplayedTotalCents?: number;
   /**
    * Present only when product.requiredPassengerFields is non-empty.

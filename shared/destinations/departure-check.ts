@@ -1,5 +1,11 @@
 import type { BookingCruiseContext, BookableProductConfig } from "../world-booking/types";
 import { verifiedDepartureError } from "./cadiz-departures";
+import { AMBER_COVE_DAMAJAGUA_DEPARTURE_KEYS } from "./amber-cove-departure-keys";
+import {
+  ATHENS_ACROPOLIS_DEPARTURE_KEYS,
+  ATHENS_PLAKA_DEPARTURE_KEYS,
+  ATHENS_SOUNION_DEPARTURE_KEYS,
+} from "./athens-departure-keys";
 import { ANTIGUA_EXPERIENCE_DEPARTURE_KEYS } from "./antigua-departure-keys";
 import { BELFAST_CAUSEWAY_DEPARTURE_KEYS } from "./belfast-departure-keys";
 import { DUBROVNIK_HIGHLIGHTS_DEPARTURE_KEYS } from "./dubrovnik-departure-keys";
@@ -58,6 +64,18 @@ export function departureError(
   }
   if (product.destinationId === "antigua" && product.id === "the-antiguan-experience") {
     return matchesKey(ANTIGUA_EXPERIENCE_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "ambercove" && product.id === "damajagua-falls") {
+    return matchesKey(AMBER_COVE_DAMAJAGUA_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "athens" && product.id === "athens-city-highlights-shore-excursion") {
+    return matchesKey(ATHENS_PLAKA_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "athens" && product.id === "athens-full-day-highlights-shore-excursion") {
+    return matchesKey(ATHENS_ACROPOLIS_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "athens" && product.id === "cape-sounion-shore-excursion") {
+    return matchesKey(ATHENS_SOUNION_DEPARTURE_KEYS, cruise) ? null : CLOSED;
   }
   return verifiedDepartureError(product, cruise);
 }

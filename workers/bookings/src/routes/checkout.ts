@@ -134,6 +134,16 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   if (sailingError) return jsonResponse({ ok: false, code: "DEPARTURE", message: sailingError }, 400);
   const passengerError = validatePassengers(product, body.guests, body.passengers);
   if (passengerError) return jsonResponse({ ok: false, code: "PASSENGERS", message: passengerError }, 400);
+  if (product.minimumAge && body.minimumAgeConfirmed !== true) {
+    return jsonResponse(
+      {
+        ok: false,
+        code: "AGE",
+        message: `Every guest must be ${product.minimumAge} or over. No payment was taken.`,
+      },
+      400,
+    );
+  }
   if (!body.confirmationAcknowledged) {
     return jsonResponse(
       {
