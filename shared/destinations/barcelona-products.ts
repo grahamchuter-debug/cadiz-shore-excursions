@@ -229,13 +229,17 @@ export const BARCELONA_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
   },
   {
     ...SHARED,
+    // Cruise-selection sweep found 0 buffer-compatible itinerary clocks (SEG 5:30 PM
+    // evening slots miss all-aboard). Keep configured but not bookable online — do not
+    // loosen the cruise-compatibility rule. Graham may later approve specific late-sail candidates.
+    availability: "enquiryOnly",
     id: "food-and-tapas",
     slug: "food-and-tapas",
     name: "Small Group Barcelona Tapas Tour",
     durationLabel: "3 hours 30 minutes",
-    bookingPath: "/book/food-and-tapas",
-    receivedPath: "/book/food-and-tapas/received/",
-    confirmedPath: "/book/food-and-tapas/received",
+    bookingPath: "/enquire",
+    receivedPath: "/enquire",
+    confirmedPath: "/enquire",
     productPath: "/shore-excursions/food-and-tapas",
     pricing: {
       model: "flat_per_guest",
@@ -263,7 +267,7 @@ export const BARCELONA_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     requiredPassengerFields: [],
     minimumAge: 14,
     customerMeetingInstructions:
-      "The meeting point is approximately 11 minutes from the cruise terminal by taxi (not included, about €10 each way). Full directions are on your confirmation. Times are Spain local time. Only departures that fit your ship’s published arrival and departure are offered. Evening departures with insufficient port time are not sold. Minimum age 14. Alcohol only for guests 18+ with ID; soft drinks for under 18. Allow time for your independent return to the ship.",
+      "The meeting point is approximately 11 minutes from the cruise terminal by taxi (not included, about €10 each way). Full directions are on your confirmation. Times are Spain local time. Online booking is not open while no cruise-compatible departure clocks meet the all-aboard buffer. Enquire for a manual check. Minimum age 14. Alcohol only for guests 18+ with ID; soft drinks for under 18.",
     supplierProductCode: "EUBCUABARTTEB",
     expectedSupplierCostPerPayingGuestCents: 12799,
     costGuard: {
@@ -280,14 +284,14 @@ export const BARCELONA_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
       },
     },
     fulfilmentInstruction:
-      "Place Barcelona Tapas Tour through the existing Shore Excursions Group process. Product code EUBCUABARTTEB. Master product WAT-ESP-BCN-TAPAS-022. Expected adult supplier cost USD 127.99 (SEG promotional rate). No child or infant category — minimum age 14. Selling price USD 141 per person (Graham approved 9 December 2026). The checkout guard uses expected adult cost USD 127.99. Graham approved on 2026-12-09 that the standard rate USD 158.99 may be negative after card fees and must not close a new reservation. A live cost above that approved rate is flagged (ops_alert supplier_price_above_approved_fallback). Existing reservations are not rewritten. Do not put the supplier cost, list price, contribution, or product code in the customer email. Duration 3 hours 30 minutes. Small group, maximum 12. Eight tapas and four drinks included (soft drinks for under 18). Only open departures whose published tour clock fits after arrival+taxi and returns before ship departure with buffer; exclude incompatible evening slots. Customer cancellation is a full refund more than 14 days before the excursion. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation.",
+      "Barcelona Tapas Tour (EUBCUABARTTEB / WAT-ESP-BCN-TAPAS-022) is enquiry-only until Graham approves specific late-sail departures. Do not open online checkout. Expected adult supplier cost USD 127.99 (SEG promotional). Selling price USD 141 when bookable. Commercial override accepts standard USD 158.99. Cruise-selection sweep 9 December 2026 found zero buffer-compatible itinerary clocks (SEG published 5:30 PM). Do not loosen the alongside/taxi/return buffer rule without Graham. Customer cancellation remains full refund more than 14 days before the excursion when sold.",
     pendingCommercialRules: [
       "Do not put EUBCUABARTTEB, USD 127.99, USD 158.99, or the contribution on the customer page.",
       "Do not sell under-14. Do not invent child or infant rates.",
-      "Do not open evening departures that miss all-aboard buffers.",
+      "Do not open evening departures that miss all-aboard buffers. Product stays enquiryOnly until Graham enables named late-sail candidates.",
     ],
     supplierReferenceNotes: [
-      "masterProductId WAT-ESP-BCN-TAPAS-022. Channels: local (CAS later).",
+      "masterProductId WAT-ESP-BCN-TAPAS-022. Channels: local (CAS later). Deployed enquiryOnly 9 December 2026 (0 verified cruise departures).",
       "SEG product page 9 December 2026: sale USD 127.99, list USD 158.99; minimum age 14; max 12 guests.",
       "Cost guard: expected adult USD 127.99; Graham commercial override 2026-12-09 accepts standard fallback USD 158.99; above → ops_alert supplier_price_above_approved_fallback.",
     ],

@@ -227,8 +227,9 @@ test("Barcelona 019–022 are live with Graham retail, child prices, and verifie
   assert.equal(city.availability, "live");
   assert.equal(gaudi.availability, "live");
   assert.equal(montserrat.availability, "live");
-  assert.equal(tapas.availability, "live");
+  assert.equal(tapas.availability, "enquiryOnly");
   assert.equal(checkoutClosedReason(city), null);
+  assert.match(checkoutClosedReason(tapas) ?? "", /not open/);
   assert.equal(city.pricing.adultAmount, 87);
   assert.equal(city.pricing.childAmount, 76);
   assert.equal(gaudi.pricing.adultAmount, 187);
