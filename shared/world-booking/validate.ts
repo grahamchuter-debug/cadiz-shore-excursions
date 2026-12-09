@@ -115,7 +115,10 @@ export function validatePassengers(
 
   const expected = partySize(guests);
   if (!passengers || passengers.length !== expected) {
-    return `Please provide passport details for all ${expected} guest${expected === 1 ? "" : "s"}.`;
+    const asksForPassport = fields.includes("passportNumber");
+    return asksForPassport
+      ? `Please provide passport details for all ${expected} guest${expected === 1 ? "" : "s"}.`
+      : `Please give the name of every guest. ${expected} name${expected === 1 ? "" : "s"} are required.`;
   }
 
   for (let i = 0; i < passengers.length; i += 1) {

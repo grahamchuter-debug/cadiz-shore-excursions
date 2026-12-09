@@ -7,6 +7,8 @@ import { amberCoveBookingCore } from "./amber-cove";
 import { findAmberCoveBookingProduct } from "./amber-cove-products";
 import { athensBookingCore } from "./athens";
 import { findAthensBookingProduct } from "./athens-products";
+import { barbadosBookingCore } from "./barbados";
+import { findBarbadosBookingProduct } from "./barbados-products";
 import { antiguaBookingCore } from "./antigua";
 import { findAntiguaBookingProduct } from "./antigua-products";
 import { belfastBookingCore } from "./belfast";
@@ -34,7 +36,8 @@ export function findBookingProduct(slugOrId: string): BookableProductConfig | un
     findBelfastBookingProduct(slugOrId) ??
     findAntiguaBookingProduct(slugOrId) ??
     findAmberCoveBookingProduct(slugOrId) ??
-    findAthensBookingProduct(slugOrId)
+    findAthensBookingProduct(slugOrId) ??
+    findBarbadosBookingProduct(slugOrId)
   );
 }
 
@@ -49,6 +52,7 @@ export function bookingCoreFor(product: Pick<BookableProductConfig, "destination
   if (product.destinationId === "antigua") return antiguaBookingCore;
   if (product.destinationId === "ambercove") return amberCoveBookingCore;
   if (product.destinationId === "athens") return athensBookingCore;
+  if (product.destinationId === "barbados") return barbadosBookingCore;
   return cadizBookingCore;
 }
 

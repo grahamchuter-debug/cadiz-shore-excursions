@@ -14,6 +14,13 @@ import { KIRKWALL_ORKNEY_CHARM_DEPARTURE_KEYS } from "./kirkwall-departure-keys"
 import { LASPALMAS_ROQUE_NUBLO_DEPARTURE_KEYS } from "./laspalmas-departure-keys";
 import { MALAGA_CAMINITO_DEPARTURE_KEYS } from "./malaga-departure-keys";
 import { PALMA_SOLLER_DEPARTURE_KEYS } from "./palma-departure-keys";
+import {
+  BARBADOS_BAJAN_DEPARTURE_KEYS,
+  BARBADOS_BEACH_DEPARTURE_KEYS,
+  BARBADOS_CAVE_DEPARTURE_KEYS,
+  BARBADOS_HIGHLIGHTS_DEPARTURE_KEYS,
+  BARBADOS_TURTLE_DEPARTURE_KEYS,
+} from "./barbados-departure-keys";
 
 export function slugifyShipName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
@@ -76,6 +83,21 @@ export function departureError(
   }
   if (product.destinationId === "athens" && product.id === "cape-sounion-shore-excursion") {
     return matchesKey(ATHENS_SOUNION_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "barbados" && product.id === "swim-with-turtles-tour") {
+    return matchesKey(BARBADOS_TURTLE_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "barbados" && product.id === "highlights-of-barbados") {
+    return matchesKey(BARBADOS_HIGHLIGHTS_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "barbados" && product.id === "barbados-beach-day") {
+    return matchesKey(BARBADOS_BEACH_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "barbados" && product.id === "bajan-paradise") {
+    return matchesKey(BARBADOS_BAJAN_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "barbados" && product.id === "harrisons-cave-tour") {
+    return matchesKey(BARBADOS_CAVE_DEPARTURE_KEYS, cruise) ? null : CLOSED;
   }
   return verifiedDepartureError(product, cruise);
 }
