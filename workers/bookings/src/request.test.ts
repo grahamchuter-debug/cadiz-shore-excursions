@@ -715,7 +715,7 @@ test("malformed or empty checkout requests return controlled errors before any d
     ["fractional guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: 1.5, children: 0, infants: 0 } }), "guests.adults"],
     ["negative guests", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, guests: { adults: -1, children: 0, infants: 0 } }), "guests.adults"],
     ["passengers not an array", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: "nope" }), "passengers"],
-    ["passenger missing passport field", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: [{ fullName: "A B" }] }), "passengers.0.passportNumber"],
+    ["passenger passport field not text", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, passengers: [{ fullName: "A B", passportNumber: 12 }] }), "passengers.0.passportNumber"],
     ["total as a string", jsonReq("http://bookings.test/api/bookings/checkout", { ...valid, clientDisplayedTotalCents: "19600" }), "clientDisplayedTotalCents"],
   ];
 

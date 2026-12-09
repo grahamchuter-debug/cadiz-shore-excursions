@@ -125,10 +125,12 @@ export function validatePassengers(
     const p = passengers[i];
     const label = `Guest ${i + 1}`;
     if (fields.includes("fullName") && (!p.fullName.trim() || p.fullName.trim().length < 2)) {
-      return `${label}: enter the full name as it appears on the passport.`;
+      return fields.includes("passportNumber")
+        ? `${label}: enter the full name as it appears on the passport.`
+        : `${label}: enter the guest's first and last name.`;
     }
     if (fields.includes("passportNumber")) {
-      const num = p.passportNumber.replace(/\s/g, "");
+      const num = (p.passportNumber ?? "").replace(/\s/g, "");
       if (num.length < 5) {
         return `${label}: enter a valid passport number.`;
       }

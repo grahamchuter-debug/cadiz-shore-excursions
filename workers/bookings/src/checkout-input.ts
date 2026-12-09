@@ -62,7 +62,12 @@ export function checkCheckoutShape(raw: unknown): Shape {
     for (let i = 0; i < passengers.length; i += 1) {
       const p = passengers[i];
       if (!isRecord(p)) return { ok: false, field: `passengers.${i}` };
-      for (const key of ["fullName", "passportNumber", "dateOfBirth", "nationality"] as const) {
+      if (!isText(p.fullName, 200)) return { ok: false, field: `passengers.${i}.fullName` };
+      for (const key of ["passportNumber", "dateOfBirth", "nationality"] as const) {
+        if (p[key] === undefined || p[key] === null || p[key] === "") {
+          p[key] = "";
+          continue;
+        }
         if (!isText(p[key], 200)) return { ok: false, field: `passengers.${i}.${key}` };
       }
     }
