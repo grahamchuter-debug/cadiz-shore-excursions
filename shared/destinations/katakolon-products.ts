@@ -44,10 +44,10 @@ const SHARED = {
 };
 
 /**
- * 017 shared Olympia. Retail USD 125 from 10% on promotional cost USD 112.99 (9 Dec 2026).
- * Struck SEG list USD 144.99 — live price page raises the guard and closes checkout if sale expires.
- * 018 private: party-size matrix is not supported by shared checkout. Keep enquiryOnly, but record
- * the verified 2-adult matrix cost and price guard for ops / future activation.
+ * 017 shared Olympia. Retail USD 125 approved 9 Dec 2026. Expected cost is the SEG promo
+ * USD 112.99. Same commercial-override pattern as Turtle: accepted standard fallback USD 144.99
+ * must not close checkout; a live cost above that rate is flagged (ops_alert
+ * supplier_price_above_approved_fallback). 018 private stays enquiryOnly.
  */
 export const KATAKOLON_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
   {
@@ -78,17 +78,22 @@ export const KATAKOLON_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     expectedSupplierCostPerPayingGuestCents: 11299,
     costGuard: {
       minimumContributionCents: 0,
-      // Planning cost is the promotional sale. Live fetch uses max(stored, live).
-      // If SEG reverts to list USD 144.99, retail USD 125 fails and checkout closes.
       adultCostCents: 11299,
       childCostCents: null,
       supplierPricePage:
         "https://www.shoreexcursionsgroup.com/tour/ancient-olympia-archeological-museum/eukaancolyarchmus",
+      commercialOverride: {
+        approver: "Graham",
+        date: "2026-12-09",
+        reason:
+          "SEG promotional adult cost USD 112.99 is the expected purchasing cost. The struck standard rate USD 144.99 is an accepted fallback. A negative contribution at that standard rate after card fees is allowed and must not close a new reservation. A live adult cost above USD 144.99 is an unapproved increase.",
+        acceptedStandardRateCents: 14499,
+      },
     },
     fulfilmentInstruction:
-      "Place Ancient Olympia & Archaeological Museum through the existing Shore Excursions Group process. Product code EUKAANCOLYARCHMUS. Expected supplier cost USD 112.99 per person (promotional sale on 9 December 2026). The SEG list / struck standard to watch is USD 144.99. Flag any invoiced cost above USD 112.99, and flag if the chargeable price moves to USD 144.99 (retail USD 125 would then fail the cost guard). Selling price USD 125 per person was proposed from the 10 percent rounding rule on the sale cost. Expected contribution USD 12.01 per person before payment fees and taxes. Do not put the supplier cost, the list price, the contribution, or the product code in the customer email. Duration 4 hours 30 minutes. Entrance fees are not included (about EUR 20 adult locally; EUR 3 wireless guide system may apply for groups of 25+). Meeting is a 5 to 10 minute walk from the pier. Customer cancellation is a full refund more than 14 days before the excursion. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation. Local Greek operator name and MH.T.E. number were not verifiable from SEG pages on 9 December 2026.",
+      "Place Ancient Olympia & Archaeological Museum through the existing Shore Excursions Group process. Product code EUKAANCOLYARCHMUS. Expected adult supplier cost USD 112.99 (SEG promotional rate). Selling price USD 125 per person (Graham approved 9 December 2026). The checkout guard uses the expected adult cost USD 112.99. Graham approved on 2026-12-09 that the standard rate USD 144.99 may be negative after card fees and must not close a new reservation. A live cost above that approved rate is flagged for commercial review (ops_alert supplier_price_above_approved_fallback). Existing reservations are not rewritten. Do not put the supplier cost, the list price, the contribution, or the product code in the customer email. Duration 4 hours 30 minutes. Entrance fees are not included (about EUR 20 adult locally; EUR 3 wireless guide system may apply for groups of 25+). Meeting is a 5 to 10 minute walk from the pier. Customer cancellation is a full refund more than 14 days before the excursion. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation. Local Greek operator name and MH.T.E. number were not verifiable from SEG pages on 9 December 2026.",
     pendingCommercialRules: [
-      "Do not put EUKAANCOLYARCHMUS, USD 112.99, USD 144.99, or the USD 12.01 contribution on the customer page.",
+      "Do not put EUKAANCOLYARCHMUS, USD 112.99, USD 144.99, or the contribution on the customer page.",
       "Do not invent a Greek tourism licence or present a UK Companies House number as one.",
       "Do not promise SEG's cash Return-to-Ship Guarantee on the destination site.",
       "Ages 3 and under are free at the supplier; do not invent a child retail category.",
@@ -96,7 +101,7 @@ export const KATAKOLON_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     supplierReferenceNotes: [
       "SEG cruise-selected product page on 9 December 2026 showed promotional sale USD 112.99 and struck list USD 144.99.",
       "Norwegian Gem 14 September 2027 verified available with departure 10:30 AM after selecting sail 2027-09-12 (7 nights).",
-      "Cost guard: stored adult cost USD 112.99; live page refresh can raise it. List USD 144.99 would close USD 125 retail.",
+      "Cost guard: expected adult cost USD 112.99; Graham commercial override 2026-12-09 accepts standard fallback USD 144.99 without closing; above that rate → ops_alert supplier_price_above_approved_fallback.",
     ],
   },
   {
