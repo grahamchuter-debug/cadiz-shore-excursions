@@ -21,6 +21,7 @@ import {
   BARBADOS_HIGHLIGHTS_DEPARTURE_KEYS,
   BARBADOS_TURTLE_DEPARTURE_KEYS,
 } from "./barbados-departure-keys";
+import { KATAKOLON_OLYMPIA_MUSEUM_DEPARTURE_KEYS } from "./katakolon-departure-keys";
 
 export function slugifyShipName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
@@ -98,6 +99,9 @@ export function departureError(
   }
   if (product.destinationId === "barbados" && product.id === "harrisons-cave-tour") {
     return matchesKey(BARBADOS_CAVE_DEPARTURE_KEYS, cruise) ? null : CLOSED;
+  }
+  if (product.destinationId === "katakolon" && product.id === "ancient-olympia-and-museum-tour") {
+    return matchesKey(KATAKOLON_OLYMPIA_MUSEUM_DEPARTURE_KEYS, cruise) ? null : CLOSED;
   }
   return verifiedDepartureError(product, cruise);
 }
