@@ -62,7 +62,7 @@ export function checkoutClosedReason(product: BookableProductConfig): string | n
   }
   if (product.availability === "live") return null;
   if (product.id === "caminito-del-rey") {
-    return "Card payment is not open yet. It opens when resale permission and the cancellation terms are confirmed. The €95 price and €67 maximum supplier cost are already recorded. No payment was taken.";
+    return "Card payment is not open yet. It opens when resale permission and the cancellation terms are confirmed. The €95 selling price is already set. No payment was taken.";
   }
   return "Card payment is not open for this excursion yet. No payment was taken.";
 }
