@@ -246,9 +246,19 @@ export type BookableProductConfig = {
    * `minimumContributionCents`. Never copy this onto a customer response.
    */
   costGuard?: {
+    /** Contribution required after the card fee. Zero means the booking must not lose money. */
     minimumContributionCents: number;
     adultCostCents: number;
     childCostCents: number | null;
+    /**
+     * Overrides the currency default. Percentage is in basis points
+     * (515 = 5.15%) and the fixed fee is in charge-currency minor units.
+     */
+    processingFee?: {
+      percentageBps: number;
+      fixedCents: number;
+      source: string;
+    };
     /** Server-only page used to refresh the chargeable price. */
     supplierPricePage?: string;
   };
