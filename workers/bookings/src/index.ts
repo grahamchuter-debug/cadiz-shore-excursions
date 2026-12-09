@@ -5,7 +5,9 @@
  * Live requires LIVE_PAYMENTS_CODE_ENABLED + LIVE_PAYMENTS_UNLOCK + sk_live_ secret.
  * TEST and LIVE keys are never interchangeable. Corfu / Portofino / Villefranche are unchanged.
  */
+import { BARBADOS_BOOKING_PRODUCTS } from "../../../shared/destinations/barbados-products";
 import { bookingCoreFor, findBookingProduct } from "../../../shared/destinations/catalogue";
+import { liveSupplierCost } from "../../../shared/destinations/cost-guard";
 import { departureError } from "../../../shared/destinations/departure-check";
 import {
   assertClientTotalMatches,
@@ -94,6 +96,13 @@ const worker = {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       (async () => {
+        try {
+          for (const product of BARBADOS_BOOKING_PRODUCTS) {
+            await liveSupplierCost(product);
+          }
+        } catch (error) {
+          console.warn("cost_refresh_failed", String(error));
+        }
         await reconcilePendingStripeFinance(env);
         await syncBookingsToOps(env);
       })(),

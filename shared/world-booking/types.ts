@@ -240,6 +240,18 @@ export type BookableProductConfig = {
    * when age bands differ. Null/omitted means contribution stays pending.
    */
   expectedSupplierCostPerPayingGuestCents?: number;
+  /**
+   * Confidential. Checkout refuses a new reservation when a verified supplier
+   * cost would exceed the retail price or leave the contribution below
+   * `minimumContributionCents`. Never copy this onto a customer response.
+   */
+  costGuard?: {
+    minimumContributionCents: number;
+    adultCostCents: number;
+    childCostCents: number | null;
+    /** Server-only page used to refresh the chargeable price. */
+    supplierPricePage?: string;
+  };
   schedulePortSlug: string;
   pendingCommercialRules: readonly string[];
   /**

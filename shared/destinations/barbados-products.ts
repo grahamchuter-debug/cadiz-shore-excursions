@@ -46,7 +46,7 @@ const SHARED = {
   },
 };
 
-function flat(adult: number, child: number) {
+function flat(adult: number, child: number, infantsFree: boolean) {
   return {
     pricing: {
       model: "adult_child" as const,
@@ -55,14 +55,20 @@ function flat(adult: number, child: number) {
       adultAmount: adult,
       childAmount: child,
       childPricingStatus: "priced" as const,
-      infantAmount: 0,
-      infantPricingStatus: "priced" as const,
+      infantAmount: infantsFree ? 0 : null,
+      infantPricingStatus: infantsFree ? ("priced" as const) : ("not_sold" as const),
       pricingNeedsConfirmation: false,
     },
     ageBands: [
       { id: "adult", label: "Adults (13+)", minAge: 13, maxAge: null, pricingStatus: "priced" as const },
       { id: "child", label: "Children (3–12)", minAge: 3, maxAge: 12, pricingStatus: "priced" as const },
-      { id: "infant", label: "Infants (0–2)", minAge: 0, maxAge: 2, pricingStatus: "priced" as const },
+      {
+        id: "infant",
+        label: "Infants (0–2)",
+        minAge: 0,
+        maxAge: 2,
+        pricingStatus: infantsFree ? ("priced" as const) : ("not_sold" as const),
+      },
     ],
   };
 }
@@ -76,13 +82,16 @@ function product(
   code: string,
   adultCostCents: number,
   childCostCents: number,
+  guardAdultCents: number,
+  infantsFree: boolean,
+  supplierPricePage: string,
   standardWatch: string,
   meeting: string,
   extra: string,
 ): BookableProductConfig {
   return {
     ...SHARED,
-    ...flat(adult, child),
+    ...flat(adult, child, infantsFree),
     id,
     slug: id,
     name,
@@ -96,10 +105,20 @@ function product(
     customerMeetingInstructions: meeting,
     supplierProductCode: code,
     expectedSupplierCostPerPayingGuestCents: adultCostCents,
+    costGuard: {
+      minimumContributionCents: 0,
+      adultCostCents: guardAdultCents,
+      childCostCents,
+      supplierPricePage,
+    },
     fulfilmentInstruction:
       `Place ${name} through the existing Shore Excursions Group process. Product code ${code}. ` +
-      `Expected adult supplier cost USD ${(adultCostCents / 100).toFixed(2)}. Expected child (ages 3–12) supplier cost USD ${(childCostCents / 100).toFixed(2)}. Infants 0–2 are free at the supplier. ` +
-      `${standardWatch} Selling prices USD ${adult} adult and USD ${child} child were set by the approved 10 percent rule, rounded up to the next whole dollar. ` +
+      `Expected adult supplier cost USD ${(adultCostCents / 100).toFixed(2)}. Expected child (ages 3–12) supplier cost USD ${(childCostCents / 100).toFixed(2)}. ` +
+      (infantsFree
+        ? "Infants 0–2 are free at the supplier. "
+        : "Infants 0–2 are not sold online. The supplier page listed the ages and did not state a rate. Do not add an infant unless a rate is confirmed. ") +
+      `${standardWatch} Selling prices are USD ${adult} adult and USD ${child} child. ` +
+      `The checkout guard uses adult cost USD ${(guardAdultCents / 100).toFixed(2)} and refuses a new reservation if a verified cost would exceed the retail price. ` +
       `Do not put the supplier cost, the product code, or the contribution in the customer email. ${extra} ` +
       `Read the customer notes for every guest name, any child-seat request, and the participation acknowledgement. ` +
       `Customer cancellation is a full refund more than 14 days before the excursion. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation.`,
@@ -114,12 +133,15 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     "swim-with-turtles-tour",
     "Barbados Beach Day & Turtle Swim",
     "6 hours",
-    104,
+    139,
     76,
     "CABRGTBCHTRT",
     9399,
     6899,
-    "The page on 9 December 2026 also showed a struck standard of USD 138.99. That sale may not remain. Flag any invoiced adult cost above USD 93.99.",
+    13899,
+    false,
+    "https://www.shoreexcursionsgroup.com/tour/beach-turtle-day-barbados/cabrgtbchtrt",
+    "The page on 9 December 2026 showed a promotional adult cost of USD 93.99 and a struck standard of USD 138.99. The adult selling price is USD 139 so the list price still leaves a contribution. The guard closes new bookings if a verified adult cost exceeds USD 139. Child USD 68.99 is the only child rate printed. Infants are not sold online.",
     "You are collected from the Bridgetown cruise pier. Return time depends on the pickup: about 2:20 PM after an 8:45 AM pickup, about 3:50 PM after a 10:00 AM pickup, and about 4:40 PM after a 10:45 or 11:00 AM pickup. Times are Barbados local time.",
     "Duration on the supplier page is 6 hours, but ship compatibility uses those pickup and return times, not the duration alone. Snorkelling is from a boat. Guests who snorkel must be able to swim and climb a ladder. Minimum snorkel age is 5. Wildlife is not guaranteed. Fins are not included. A waiver is required. Child seats for infants up to 3 can be requested.",
   ),
@@ -132,7 +154,10 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     "CABRHIGHLIGHTSGLORY",
     10899,
     6999,
-    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 108.99.",
+    10899,
+    false,
+    "https://www.shoreexcursionsgroup.com/tour/highlights-of-barbados/cabrhighlightsglory",
+    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 108.99. Child USD 69.99 was printed. Infants are not sold online.",
     "The excursion departs from the Bridgetown cruise pier and returns there. Times are Barbados local time. Your confirmation includes the meeting instructions.",
     "Supplier duration is 4 hours. Guests must be able to walk and enter and exit the vehicle. Not suitable for guests with walking difficulties or wheelchair users. Child seats for infants up to 3 can be requested. This is a small-group sightseeing tour. Do not describe it as a private tour.",
   ),
@@ -145,7 +170,10 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     "CABRBEACH",
     6899,
     4899,
-    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 68.99.",
+    6899,
+    true,
+    "https://www.shoreexcursionsgroup.com/tour/barbados-beach-day/cabrbeach",
+    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 68.99. The page states children under 3 are free. Child USD 48.99 was printed. Savvy on the Bay is a direct-supplier development opportunity. Do not contact them.",
     "You are collected from the Bridgetown cruise pier for Savvy on the Bay. Return time depends on the pickup: about 2:20 PM after an 8:45 AM pickup, about 3:50 PM after a 10:00 AM pickup, and about 4:40 PM after a 10:45 or 11:00 AM pickup. A guest who stays after that transfer makes their own way back. Times are Barbados local time.",
     "Duration on the supplier page is 6 hours, but ship compatibility uses those pickup and return times. The supplier cannot take wheelchairs or scooters. Guests must be able to get in and out of the vehicle. Children under 3 are free. Food is not included.",
   ),
@@ -158,7 +186,10 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     "CABRGTBAJAN",
     10999,
     8899,
-    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 109.99.",
+    10999,
+    false,
+    "https://www.shoreexcursionsgroup.com/tour/bajan-paradise-barbados/cabrgtbajan",
+    "No separate struck price was shown on 9 December 2026. Flag any invoiced adult cost above USD 109.99. Child USD 88.99 was printed. Infants are not sold online.",
     "The excursion departs from the Bridgetown cruise pier and returns there, with about two hours at Carlisle Bay. Times are Barbados local time.",
     "Supplier duration is 6 hours 30 minutes. Swimming is optional and at the guest's own risk. There are no lifeguards. Not suitable for guests with walking difficulties or wheelchair users. Child seats for infants up to 3 can be requested. Small group. Optional snorkelling is not included.",
   ),
@@ -179,14 +210,14 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
       adultAmount: 142,
       childAmount: 122,
       childPricingStatus: "priced",
-      infantAmount: 0,
-      infantPricingStatus: "priced",
+      infantAmount: null,
+      infantPricingStatus: "not_sold",
       pricingNeedsConfirmation: false,
     },
     ageBands: [
       { id: "adult", label: "Adults (12+)", minAge: 12, maxAge: null, pricingStatus: "priced" },
       { id: "child", label: "Children (3–11)", minAge: 3, maxAge: 11, pricingStatus: "priced" },
-      { id: "infant", label: "Infants (0–2)", minAge: 0, maxAge: 2, pricingStatus: "priced" },
+      { id: "infant", label: "Infants (0–2)", minAge: 0, maxAge: 2, pricingStatus: "not_sold" },
     ],
     capacity: {
       minGuests: 1,
@@ -202,13 +233,14 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     supplierProductCode: "CABRCAVE",
     fulfilmentInstruction:
       "Place Harrison's Cave through the existing Shore Excursions Group process. Product code CABRCAVE. " +
-      "Keep the existing approved selling prices: adults 12+ USD 142, children 3–11 USD 122, infants 0–2 free. Do not reprice. " +
-      "On 9 December 2026 the supplier page showed a sale of USD 134.99 adult and USD 118.99 child, and a struck standard of USD 168.99. Those figures are not the selling price. Flag the difference and do not change what the customer paid. " +
-      "Existing customer cancellation stays free up to 7 days before the excursion, which is the approved Harrison's Cave term, not the 14-day term used on the new products. " +
+      "Keep the existing approved selling prices: adults 12+ USD 142, children 3–11 USD 122. Do not reprice. " +
+      "Infants 0–2 are not sold on new reservations. On 9 December 2026 the supplier page listed ages 0–2 and did not state a rate, so the earlier free-infant assumption is not used. " +
+      "On 9 December 2026 the supplier page showed a sale of USD 134.99 adult and USD 118.99 child, and a struck standard of USD 168.99. Those figures are not a verified net and are not the selling price. No numeric cost guard is applied to this product because the net is UNKNOWN. " +
+      "Customer cancellation stays free up to 7 days before the excursion. The recorded route is SEG_MANUAL / cabrcave, but supplier_verification and owner_approval are still VERIFY, so the 14-day term was not applied. " +
       "At least one adult is required. Children under 16 travel with an adult. Not wheelchair accessible. Child seats for infants up to 3 can be requested. " +
       "Do not put the supplier cost or product code in the customer email. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation. Existing reservations already taken on the previous Barbados checkout stay on that system.",
     pendingCommercialRules: [
-      "Do not change the USD 142 / USD 122 / free prices or the 7-day cancellation.",
+      "Do not change the USD 142 / USD 122 prices or the 7-day cancellation. Infants are not sold online.",
       "Supplier page on 9 December 2026 did not match those selling prices. Left unchanged until Graham reconciles them.",
     ],
   },

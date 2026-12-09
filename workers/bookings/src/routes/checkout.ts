@@ -1,4 +1,5 @@
 import { bookingCoreFor, checkoutClosedReason, checkoutReturnOrigin, findBookingProduct } from "../../../../shared/destinations/catalogue";
+import { contributionGuardMessage, liveSupplierCost } from "../../../../shared/destinations/cost-guard";
 import { departureError } from "../../../../shared/destinations/departure-check";
 import {
   assertClientTotalMatches,
@@ -168,6 +169,12 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   } catch (error) {
     const message = error instanceof Error ? error.message : "Price could not be calculated.";
     return jsonResponse({ ok: false, code: "PRICE", message }, 400);
+  }
+
+  const liveCost = await liveSupplierCost(product);
+  const closedForCost = contributionGuardMessage(product, body.guests, liveCost);
+  if (closedForCost) {
+    return jsonResponse({ ok: false, code: "CLOSED", message: closedForCost }, 409);
   }
 
   const guestCount = partySize(body.guests);

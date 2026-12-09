@@ -43,6 +43,9 @@ export type PublicCatalogueField = (typeof PUBLIC_CATALOGUE_FIELDS)[number];
 export const CONFIDENTIAL_CATALOGUE_FIELDS = [
   "supplierCost",
   "expectedSupplierCostPerPayingGuestCents",
+  "costGuard",
+  "minimumContributionCents",
+  "supplierPricePage",
   "contribution",
   "commission",
   "margin",
