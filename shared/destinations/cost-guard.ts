@@ -53,7 +53,7 @@ export function parseSupplierPrices(html: string): {
   const sale = html.match(/Sale Price:\s*(?:&#36;|\$)\s*([0-9]+\.[0-9]{2})/i);
   const listed = html.match(/class="tour-price"[\s\S]{0,180}?(?:&#36;|\$)\s*([0-9]+\.[0-9]{2})/i);
   const adult = sale?.[1] ?? listed?.[1] ?? null;
-  const child = html.match(/Ages 3 to 12[\s\S]{0,500}?\[(?:&#36;|\$)([0-9]+\.[0-9]{2})\]/i);
+  const child = html.match(/Ages \d+ to \d+[\s\S]{0,500}?\[(?:&#36;|\$)([0-9]+\.[0-9]{2})\]/i);
   return {
     adultChargeableCents: adult ? Math.round(Number(adult) * 100) : null,
     childChargeableCents: child ? Math.round(Number(child[1]) * 100) : null,

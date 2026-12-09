@@ -16,6 +16,7 @@ import { GIBRALTAR_BOOKING_PRODUCTS } from "./gibraltar-products";
 import { DUBROVNIK_BOOKING_PRODUCTS } from "./dubrovnik-products";
 import { BELFAST_BOOKING_PRODUCTS } from "./belfast-products";
 import { AMBER_COVE_BOOKING_PRODUCTS } from "./amber-cove-products";
+import { findBarcelonaBookingProduct } from "./barcelona-products";
 
 const ONE = { adults: 1, children: 0, infants: 0 };
 
@@ -146,4 +147,45 @@ test("parser reads the chargeable adult and child prices", () => {
     '<span class="tour-price">Price: <span style="text-decoration-line:line-through;">&#36;138.99</span></span> Sale Price: &#36;93.99 ' +
     'Number of Children (Ages 3 to 12) 1 [&#36;68.99]';
   assert.deepEqual(parseSupplierPrices(html), { adultChargeableCents: 9399, childChargeableCents: 6899 });
+});
+
+test("Barcelona promo overrides keep 019/021/022 open at the accepted standard rate", () => {
+  const city = findBarcelonaBookingProduct("city-highlights");
+  const montserrat = findBarcelonaBookingProduct("full-day-barcelona-tours");
+  const tapas = findBarcelonaBookingProduct("food-and-tapas");
+  const gaudi = findBarcelonaBookingProduct("gaudi-highlights");
+  assert.ok(city && montserrat && tapas && gaudi);
+
+  assert.equal(partyEconomics(city, ONE).contributionCents, 323);
+  assert.equal(partyEconomics(gaudi, ONE).contributionCents, 708);
+  assert.equal(partyEconomics(montserrat, ONE).contributionCents, 935);
+  assert.equal(partyEconomics(tapas, ONE).contributionCents, 545);
+
+  for (const product of [city, montserrat, tapas]) {
+    const approval = product.costGuard?.commercialOverride;
+    assert.equal(approval?.approver, "Graham");
+    assert.equal(approval?.date, "2026-12-09");
+    const atFallback = reviewCostGuard(product, ONE, {
+      adult: approval!.acceptedStandardRateCents,
+      child: product.costGuard?.childCostCents ?? null,
+    });
+    assert.equal(atFallback.message, null);
+    assert.equal(atFallback.overrideApplied, true);
+    assert.equal(contributionGuardMessage(product, ONE), null);
+  }
+
+  assert.equal(city.costGuard?.childCostCents, 6899);
+  assert.equal(gaudi.costGuard?.childCostCents, 13199);
+  assert.equal(gaudi.costGuard?.commercialOverride, undefined);
+  assert.equal(contributionGuardMessage(gaudi, ONE), null);
+
+  const above = reviewCostGuard(city, ONE, { adult: 9900, child: 6899 });
+  assert.equal(above.priceIncreaseBeyondOverride, true);
+});
+
+test("Barcelona child parser reads Ages 4 to 12 sale rows", () => {
+  const html =
+    '<span class="tour-price">Price: &#36;98.99</span> Sale Price: &#36;78.99 ' +
+    "Number of Children (Ages 4 to 12) 0 1 [&#36;68.99]";
+  assert.deepEqual(parseSupplierPrices(html), { adultChargeableCents: 7899, childChargeableCents: 6899 });
 });

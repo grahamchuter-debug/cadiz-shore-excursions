@@ -217,3 +217,68 @@ test("Cádiz Seville checkout is unchanged and still live", () => {
   assert.equal(checkoutClosedReason(product), null);
   assert.equal(product.pricing.pricePerGuest, 98);
 });
+
+test("Barcelona 019–022 are live with Graham retail, child prices, and verified-departure gates", () => {
+  const city = findBookingProduct("city-highlights");
+  const gaudi = findBookingProduct("gaudi-highlights");
+  const montserrat = findBookingProduct("full-day-barcelona-tours");
+  const tapas = findBookingProduct("food-and-tapas");
+  assert.ok(city && gaudi && montserrat && tapas);
+  assert.equal(city.availability, "live");
+  assert.equal(gaudi.availability, "live");
+  assert.equal(montserrat.availability, "live");
+  assert.equal(tapas.availability, "live");
+  assert.equal(checkoutClosedReason(city), null);
+  assert.equal(city.pricing.adultAmount, 87);
+  assert.equal(city.pricing.childAmount, 76);
+  assert.equal(gaudi.pricing.adultAmount, 187);
+  assert.equal(gaudi.pricing.childAmount, 146);
+  assert.equal(montserrat.pricing.adultAmount, 240);
+  assert.equal(montserrat.pricing.infantAmount, 0);
+  assert.equal(montserrat.pricing.infantPricingStatus, "priced");
+  assert.deepEqual(montserrat.requiredPassengerFields, ["fullName"]);
+  assert.equal(tapas.pricing.adultAmount, 141);
+  assert.equal(tapas.minimumAge, 14);
+  assert.equal(tapas.pricing.childPricingStatus, "not_sold");
+  assert.equal(city.cancellationPolicy?.days, 14);
+  assert.equal(gaudi.cancellationPolicy?.days, 14);
+  assert.match(gaudi.customerCancellationParagraph ?? "", /more than 14 days/);
+  assert.doesNotMatch(gaudi.customerCancellationParagraph ?? "", /ticket|non-refundable once/i);
+  assert.equal(
+    departureError(city, {
+      date: "2026-12-12",
+      shipName: "MSC Euribia",
+      shipSlug: "msc-euribia",
+      isCustomShip: false,
+    }),
+    null,
+  );
+  assert.equal(
+    departureError(gaudi, {
+      date: "2027-04-15",
+      shipName: "MSC Fantasia",
+      shipSlug: "msc-fantasia",
+      isCustomShip: false,
+    }),
+    null,
+  );
+  assert.equal(
+    departureError(montserrat, {
+      date: "2026-12-12",
+      shipName: "Mein Schiff 4",
+      shipSlug: "mein-schiff-4",
+      isCustomShip: false,
+    }),
+    null,
+  );
+  // 022: cruise-selection sweep found no buffer-compatible itinerary clocks (evening 5:30 PM
+  // slots miss all-aboard). Keep the product live but every call closed until inventory appears.
+  assert.match(departureError(tapas, cruise) ?? "", /not open/);
+  assert.match(departureError(city, cruise) ?? "", /not open/);
+  const cityQuote = calculateBookingQuote(city, { adults: 2, children: 1, infants: 0 });
+  assert.equal(cityQuote.amountCents, 87 * 2 * 100 + 76 * 100);
+  const montQuote = calculateBookingQuote(montserrat, { adults: 2, children: 0, infants: 1 });
+  assert.equal(montQuote.amountCents, 240 * 2 * 100);
+  assert.equal(montQuote.breakdown.infants.count, 1);
+  assert.equal(montQuote.partySize, 3);
+});

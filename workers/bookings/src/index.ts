@@ -6,6 +6,7 @@
  * TEST and LIVE keys are never interchangeable. Corfu / Portofino / Villefranche are unchanged.
  */
 import { BARBADOS_BOOKING_PRODUCTS } from "../../../shared/destinations/barbados-products";
+import { BARCELONA_BOOKING_PRODUCTS } from "../../../shared/destinations/barcelona-products";
 import { bookingCoreFor, findBookingProduct } from "../../../shared/destinations/catalogue";
 import { liveSupplierCost } from "../../../shared/destinations/cost-guard";
 import { departureError } from "../../../shared/destinations/departure-check";
@@ -97,7 +98,7 @@ const worker = {
     ctx.waitUntil(
       (async () => {
         try {
-          for (const product of BARBADOS_BOOKING_PRODUCTS) {
+          for (const product of [...BARBADOS_BOOKING_PRODUCTS, ...BARCELONA_BOOKING_PRODUCTS]) {
             await liveSupplierCost(product);
           }
         } catch (error) {

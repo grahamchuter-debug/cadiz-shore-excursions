@@ -11,6 +11,8 @@ import { barbadosBookingCore } from "./barbados";
 import { findBarbadosBookingProduct } from "./barbados-products";
 import { katakolonBookingCore } from "./katakolon";
 import { findKatakolonBookingProduct } from "./katakolon-products";
+import { barcelonaBookingCore } from "./barcelona";
+import { findBarcelonaBookingProduct } from "./barcelona-products";
 import { antiguaBookingCore } from "./antigua";
 import { findAntiguaBookingProduct } from "./antigua-products";
 import { belfastBookingCore } from "./belfast";
@@ -40,7 +42,8 @@ export function findBookingProduct(slugOrId: string): BookableProductConfig | un
     findAmberCoveBookingProduct(slugOrId) ??
     findAthensBookingProduct(slugOrId) ??
     findBarbadosBookingProduct(slugOrId) ??
-    findKatakolonBookingProduct(slugOrId)
+    findKatakolonBookingProduct(slugOrId) ??
+    findBarcelonaBookingProduct(slugOrId)
   );
 }
 
@@ -57,6 +60,7 @@ export function bookingCoreFor(product: Pick<BookableProductConfig, "destination
   if (product.destinationId === "athens") return athensBookingCore;
   if (product.destinationId === "barbados") return barbadosBookingCore;
   if (product.destinationId === "katakolon") return katakolonBookingCore;
+  if (product.destinationId === "barcelona") return barcelonaBookingCore;
   return cadizBookingCore;
 }
 

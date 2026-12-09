@@ -1,3 +1,4 @@
+import { findBarcelonaTourDeparture } from "../destinations/barcelona-departure-keys";
 import { belfastCausewayStart } from "../destinations/belfast-departure-keys";
 import { findVerifiedSupplierDeparture } from "../destinations/cadiz-departures";
 import type { BookableProductConfig, BookingCruiseContext, DestinationBookingCore, GuestCounts } from "./types";
@@ -56,6 +57,15 @@ function excursionClock(productId: string, cruise: BookingCruiseContext): string
   if (productId === "giants-causeway-from-belfast-cruise-port") {
     const start = belfastCausewayStart(cruise.date, cruise.shipName, cruise.shipSlug);
     return start ? `${start} Belfast time` : null;
+  }
+  if (
+    productId === "city-highlights" ||
+    productId === "gaudi-highlights" ||
+    productId === "full-day-barcelona-tours" ||
+    productId === "food-and-tapas"
+  ) {
+    const barcelona = findBarcelonaTourDeparture(productId, cruise.date, cruise.shipName, cruise.shipSlug);
+    return barcelona ? `${barcelona.departureTime} local time` : null;
   }
   const found = findVerifiedSupplierDeparture(cruise.date, cruise.shipName, cruise.shipSlug);
   return found ? `${found.departureTime} local time` : null;
