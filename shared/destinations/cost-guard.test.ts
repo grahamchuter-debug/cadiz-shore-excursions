@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   contributionGuardMessage,
+  logCostGuardReview,
   parseSupplierPrices,
   partyEconomics,
   processingFeeCents,
+  reviewCostGuard,
   COST_GUARD_CLOSED_MESSAGE,
   DEFAULT_PROCESSING_FEES,
 } from "./cost-guard";
@@ -24,17 +26,79 @@ test("card fee is the published international rate, with conversion on USD", () 
   assert.equal(DEFAULT_PROCESSING_FEES.GBP.percentageBps, 315);
 });
 
-test("turtle after fees: promo cost still contributes, list cost closes the booking", () => {
+test("turtle guard uses the expected promo cost and the recorded standard-rate approval", () => {
   const product = findBarbadosBookingProduct("swim-with-turtles-tour");
   assert.ok(product);
   assert.equal(product.pricing.adultAmount, 139);
+  assert.equal(product.expectedSupplierCostPerPayingGuestCents, 9399);
+  assert.equal(product.costGuard?.adultCostCents, 9399);
+  const approval = product.costGuard?.commercialOverride;
+  assert.equal(approval?.approver, "Graham");
+  assert.equal(approval?.date, "2026-12-09");
+  assert.equal(approval?.acceptedStandardRateCents, 13899);
+  assert.match(approval?.reason ?? "", /93\.99/);
   const guarded = partyEconomics(product, ONE, null);
   assert.equal(guarded.feeCents, 746);
-  assert.equal(guarded.costCents, 13899);
-  assert.equal(guarded.contributionCents, -745);
-  assert.equal(contributionGuardMessage(product, ONE, null), COST_GUARD_CLOSED_MESSAGE);
-  const promo = 13900 - 746 - 9399;
-  assert.equal(promo, 3755);
+  assert.equal(guarded.costCents, 9399);
+  assert.equal(guarded.contributionCents, 3755);
+  assert.equal(contributionGuardMessage(product, ONE, null), null);
+
+  const atStandardRate = reviewCostGuard(product, ONE, { adult: 13899, child: 6899 });
+  assert.equal(atStandardRate.message, null);
+  assert.equal(atStandardRate.overrideApplied, true);
+  assert.equal(atStandardRate.priceIncreaseBeyondOverride, false);
+  assert.equal(atStandardRate.economics.contributionCents, 3755);
+  assert.equal(13900 - 746 - 13899, -745);
+  assert.equal(atStandardRate.existingReservations, "unchanged");
+
+  const increase = reviewCostGuard(product, ONE, { adult: 13900, child: 6899 });
+  assert.equal(increase.message, COST_GUARD_CLOSED_MESSAGE);
+  assert.equal(increase.overrideApplied, false);
+  assert.equal(increase.priceIncreaseBeyondOverride, true);
+  assert.equal(increase.existingReservations, "unchanged");
+});
+
+test("a supplier increase is flagged and an existing reservation cost is not replaced", () => {
+  const product = findBarbadosBookingProduct("swim-with-turtles-tour");
+  assert.ok(product);
+  const warnings: unknown[][] = [];
+  const alerts: unknown[][] = [];
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  console.error = (...args: unknown[]) => {
+    alerts.push(args);
+  };
+  try {
+    logCostGuardReview(product.id, reviewCostGuard(product, ONE, { adult: 13899, child: 6899 }));
+    logCostGuardReview(product.id, reviewCostGuard(product, ONE, { adult: 15000, child: 6899 }));
+  } finally {
+    console.warn = originalWarn;
+    console.error = originalError;
+  }
+  assert.equal(warnings.some((args) => args[0] === "cost_guard_override"), true);
+  const alert = alerts.find((args) => args[0] === "ops_alert");
+  assert.ok(alert);
+  assert.equal((alert[1] as { kind: string }).kind, "supplier_price_above_approved_fallback");
+  assert.equal((alert[1] as { existingReservations: string }).existingReservations, "unchanged");
+  assert.equal((alert[1] as { liveCostCents: number }).liveCostCents, 15000);
+  const storedReservationCost = 9399;
+  assert.equal(storedReservationCost, product.expectedSupplierCostPerPayingGuestCents);
+  assert.notEqual(storedReservationCost, 15000);
+});
+
+test("an unapproved child increase still closes, and other products have no standard-rate override", () => {
+  const turtle = findBarbadosBookingProduct("swim-with-turtles-tour");
+  const highlights = findBarbadosBookingProduct("highlights-of-barbados");
+  assert.equal(
+    contributionGuardMessage(turtle!, { adults: 1, children: 1, infants: 0 }, { adult: 9399, child: 20000 }),
+    COST_GUARD_CLOSED_MESSAGE,
+  );
+  assert.equal(highlights?.costGuard?.commercialOverride, undefined);
+  assert.equal(contributionGuardMessage(highlights!, ONE, { adult: 12001, child: 6999 }), COST_GUARD_CLOSED_MESSAGE);
+  assert.equal(reviewCostGuard(highlights!, ONE, { adult: 12001, child: 6999 }).priceIncreaseBeyondOverride, false);
 });
 
 test("known-cost products keep their prices and only a negative after-fee contribution closes", () => {

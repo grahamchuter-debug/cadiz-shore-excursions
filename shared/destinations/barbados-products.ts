@@ -88,6 +88,7 @@ function product(
   standardWatch: string,
   meeting: string,
   extra: string,
+  commercialOverride?: NonNullable<BookableProductConfig["costGuard"]>["commercialOverride"],
 ): BookableProductConfig {
   return {
     ...SHARED,
@@ -110,6 +111,7 @@ function product(
       adultCostCents: guardAdultCents,
       childCostCents,
       supplierPricePage,
+      ...(commercialOverride ? { commercialOverride } : {}),
     },
     fulfilmentInstruction:
       `Place ${name} through the existing Shore Excursions Group process. Product code ${code}. ` +
@@ -118,7 +120,9 @@ function product(
         ? "Infants 0–2 are free at the supplier. "
         : "Infants 0–2 are not sold online. The supplier page listed the ages and did not state a rate. Do not add an infant unless a rate is confirmed. ") +
       `${standardWatch} Selling prices are USD ${adult} adult and USD ${child} child. ` +
-      `The checkout guard uses adult cost USD ${(guardAdultCents / 100).toFixed(2)} and refuses a new reservation if a verified cost would exceed the retail price. ` +
+      (commercialOverride
+        ? `The checkout guard uses the expected adult cost USD ${(guardAdultCents / 100).toFixed(2)}. ${commercialOverride.approver} approved on ${commercialOverride.date} that the standard rate USD ${(commercialOverride.acceptedStandardRateCents / 100).toFixed(2)} may be negative after card fees and must not close a new reservation. A live cost above that approved rate is flagged for commercial review. Existing reservations are not rewritten. `
+        : `The checkout guard uses adult cost USD ${(guardAdultCents / 100).toFixed(2)} and refuses a new reservation when the contribution after the card fee is below the minimum. `) +
       `Do not put the supplier cost, the product code, or the contribution in the customer email. ${extra} ` +
       `Read the customer notes for every guest name, any child-seat request, and the participation acknowledgement. ` +
       `Customer cancellation is a full refund more than 14 days before the excursion. If the excursion cannot be provided, decline the booking so the card is refunded in full. Payment received is not supplier confirmation.`,
@@ -138,12 +142,19 @@ export const BARBADOS_BOOKING_PRODUCTS: readonly BookableProductConfig[] = [
     "CABRGTBCHTRT",
     9399,
     6899,
-    13899,
+    9399,
     false,
     "https://www.shoreexcursionsgroup.com/tour/beach-turtle-day-barbados/cabrgtbchtrt",
-    "The page on 9 December 2026 showed a promotional adult cost of USD 93.99 and a struck standard of USD 138.99. The adult selling price is USD 139 so the list price still leaves a contribution. The guard closes new bookings if a verified adult cost exceeds USD 139. Child USD 68.99 is the only child rate printed. Infants are not sold online.",
+    "Expected purchasing cost is the SEG promotional adult rate USD 93.99, generally available all year. The alternative standard rate is USD 138.99. Child USD 68.99 is the only child rate printed. Infants are not sold online.",
     "You are collected from the Bridgetown cruise pier. Return time depends on the pickup: about 2:20 PM after an 8:45 AM pickup, about 3:50 PM after a 10:00 AM pickup, and about 4:40 PM after a 10:45 or 11:00 AM pickup. Times are Barbados local time.",
     "Duration on the supplier page is 6 hours, but ship compatibility uses those pickup and return times, not the duration alone. Snorkelling is from a boat. Guests who snorkel must be able to swim and climb a ladder. Minimum snorkel age is 5. Wildlife is not guaranteed. Fins are not included. A waiver is required. Child seats for infants up to 3 can be requested.",
+    {
+      approver: "Graham",
+      date: "2026-12-09",
+      reason:
+        "SEG promotional adult cost USD 93.99 is the expected purchasing cost and is generally available all year. The struck standard rate USD 138.99 is an accepted fallback. A negative contribution at that standard rate is allowed. A live adult cost above USD 138.99 is an unapproved increase.",
+      acceptedStandardRateCents: 13899,
+    },
   ),
   product(
     "highlights-of-barbados",

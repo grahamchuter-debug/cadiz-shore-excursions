@@ -73,57 +73,119 @@ export type PartyEconomics = {
   costKnown: boolean;
 };
 
+export type CostGuardReview = {
+  /** Null when a new reservation may continue. */
+  message: string | null;
+  /** The approved standard rate would be negative, and the recorded approval keeps the booking open. */
+  overrideApplied: boolean;
+  /** The live cost is above the approved standard-rate fallback. */
+  priceIncreaseBeyondOverride: boolean;
+  /** This review never rewrites a reservation already stored. */
+  existingReservations: "unchanged";
+  expectedCostCents: number | null;
+  liveCostCents: number | null;
+  approvedFallbackCents: number | null;
+  economics: PartyEconomics;
+};
+
+type Band = { evaluated: number | null; withinFallback: boolean; beyond: boolean };
+
+function bandCost(expected: number | null, live: number | null | undefined, ceiling: number | null): Band {
+  if (expected == null) return { evaluated: null, withinFallback: false, beyond: false };
+  if (live == null || live <= expected) return { evaluated: expected, withinFallback: false, beyond: false };
+  if (ceiling != null && live <= ceiling) return { evaluated: expected, withinFallback: true, beyond: false };
+  return { evaluated: live, withinFallback: false, beyond: ceiling != null && live > ceiling };
+}
+
 /**
- * Retail minus the card fee, then minus the verified supplier cost.
- * A live chargeable price can only raise the stored cost, never lower it.
- * Returns costKnown false when no verified cost is stored. That does not close the product.
+ * Retail minus the card fee, then minus the cost the guard is allowed to use.
+ * The guard uses the expected cost. A live price can raise that cost only when
+ * it is above an approved standard-rate fallback, or when no fallback is recorded.
+ * A live price never lowers the stored cost. Unknown cost does not close the product.
  */
 export function partyEconomics(
   product: BookableProductConfig,
   guests: GuestCounts,
   live?: { adult?: number; child?: number | null } | null,
 ): PartyEconomics {
+  return reviewCostGuard(product, guests, live).economics;
+}
+
+export function reviewCostGuard(
+  product: BookableProductConfig,
+  guests: GuestCounts,
+  live?: { adult?: number; child?: number | null } | null,
+): CostGuardReview {
   const guard = product.costGuard;
-  const fallback = product.expectedSupplierCostPerPayingGuestCents;
-  const adultCost = guard
-    ? Math.max(guard.adultCostCents, live?.adult ?? 0)
-    : fallback ?? null;
-  const childCost = guard
-    ? guard.childCostCents == null
-      ? null
-      : Math.max(guard.childCostCents, live?.child ?? 0)
-    : fallback ?? null;
+  const fallback = product.expectedSupplierCostPerPayingGuestCents ?? null;
+  const ceiling = guard?.commercialOverride?.acceptedStandardRateCents ?? null;
+  const adult = guard
+    ? bandCost(guard.adultCostCents, live?.adult, ceiling)
+    : bandCost(fallback, null, null);
+  const childExpected = guard ? guard.childCostCents : fallback;
+  const child = guests.children > 0 ? bandCost(childExpected, guard ? live?.child : null, null) : { evaluated: 0, withinFallback: false, beyond: false };
   const adultRetail = majorToCents(product.pricing.adultAmount);
   const childRetail = majorToCents(product.pricing.childAmount);
   const retailCents = adultRetail * guests.adults + (guests.children > 0 ? childRetail * guests.children : 0);
-  const costKnown = adultCost != null && (guests.children === 0 || childCost != null);
-  const costCents =
-    (adultCost ?? 0) * guests.adults + (guests.children > 0 ? (childCost ?? 0) * guests.children : 0);
+  const costKnown = adult.evaluated != null && (guests.children === 0 || child.evaluated != null);
+  const costCents = (adult.evaluated ?? 0) * guests.adults + (guests.children > 0 ? (child.evaluated ?? 0) * guests.children : 0);
   const fee = processingFeeFor(product.pricing.currency, guard?.processingFee);
   const feeCents = processingFeeCents(retailCents, fee);
-  return {
+  const minimumContributionCents = guard?.minimumContributionCents ?? 0;
+  const economics: PartyEconomics = {
     retailCents,
     feeCents,
     costCents,
     contributionCents: retailCents - feeCents - costCents,
-    minimumContributionCents: guard?.minimumContributionCents ?? 0,
+    minimumContributionCents,
     costKnown,
+  };
+  const liveAdult = live?.adult ?? null;
+  const liveCostCents = liveAdult == null ? null : liveAdult * guests.adults + (guests.children > 0 ? (live?.child ?? child.evaluated ?? 0) * guests.children : 0);
+  const atLiveContribution = liveCostCents == null ? null : retailCents - feeCents - liveCostCents;
+  const overrideApplied = adult.withinFallback && atLiveContribution != null && atLiveContribution < minimumContributionCents;
+  const priceIncreaseBeyondOverride = adult.beyond || child.beyond;
+  const negative = costKnown && economics.contributionCents < minimumContributionCents;
+  return {
+    message: negative ? COST_GUARD_CLOSED_MESSAGE : null,
+    overrideApplied,
+    priceIncreaseBeyondOverride,
+    existingReservations: "unchanged",
+    expectedCostCents: guard?.adultCostCents ?? fallback,
+    liveCostCents: liveAdult,
+    approvedFallbackCents: ceiling,
+    economics,
   };
 }
 
 /**
  * Refuse before a reservation is created when the contribution after the card
- * fee is below the configured minimum. Unknown cost does not close the booking.
+ * fee is below the configured minimum and no recorded approval covers it.
+ * Unknown cost does not close the booking. An approved standard-rate fallback
+ * does not close it either.
  */
 export function contributionGuardMessage(
   product: BookableProductConfig,
   guests: GuestCounts,
   live?: { adult?: number; child?: number | null } | null,
 ): string | null {
-  const economics = partyEconomics(product, guests, live);
-  if (!economics.costKnown) return null;
-  if (economics.contributionCents < economics.minimumContributionCents) return COST_GUARD_CLOSED_MESSAGE;
-  return null;
+  return reviewCostGuard(product, guests, live).message;
+}
+
+/** Server log only. Amounts stay out of the customer response. Existing reservations are not updated. */
+export function logCostGuardReview(productId: string, review: CostGuardReview): void {
+  if (review.priceIncreaseBeyondOverride) {
+    console.error("ops_alert", {
+      kind: "supplier_price_above_approved_fallback",
+      productId,
+      expectedCostCents: review.expectedCostCents,
+      liveCostCents: review.liveCostCents,
+      approvedFallbackCents: review.approvedFallbackCents,
+      existingReservations: review.existingReservations,
+    });
+  }
+  if (review.overrideApplied) console.warn("cost_guard_override", productId);
+  if (review.message && !review.priceIncreaseBeyondOverride) console.warn("cost_guard_would_close", productId);
 }
 
 /** Existing cron and checkout share this. The cache lasts six hours in the current isolate. */
@@ -147,9 +209,10 @@ export async function liveSupplierCost(
       child: parsed.childChargeableCents,
     };
     cache.set(product.id, next);
-    if (contributionGuardMessage(product, { adults: 1, children: 0, infants: 0 }, { adult: next.adult, child: next.child })) {
-      console.warn("cost_guard_would_close", product.id);
-    }
+    logCostGuardReview(
+      product.id,
+      reviewCostGuard(product, { adults: 1, children: 0, infants: 0 }, { adult: next.adult, child: next.child }),
+    );
     return { adult: next.adult, child: next.child };
   } catch (error) {
     console.warn("cost_refresh_failed", product.id, String(error));

@@ -259,6 +259,18 @@ export type BookableProductConfig = {
       fixedCents: number;
       source: string;
     };
+    /**
+     * Recorded approval to keep selling when the supplier's standard rate
+     * would leave a negative contribution. A live cost above
+     * `acceptedStandardRateCents` is not covered.
+     */
+    commercialOverride?: {
+      approver: string;
+      /** ISO date the approval was given, YYYY-MM-DD. */
+      date: string;
+      reason: string;
+      acceptedStandardRateCents: number;
+    };
     /** Server-only page used to refresh the chargeable price. */
     supplierPricePage?: string;
   };

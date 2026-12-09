@@ -1,5 +1,5 @@
 import { bookingCoreFor, checkoutClosedReason, checkoutReturnOrigin, findBookingProduct } from "../../../../shared/destinations/catalogue";
-import { contributionGuardMessage, liveSupplierCost } from "../../../../shared/destinations/cost-guard";
+import { liveSupplierCost, logCostGuardReview, reviewCostGuard } from "../../../../shared/destinations/cost-guard";
 import { departureError } from "../../../../shared/destinations/departure-check";
 import {
   assertClientTotalMatches,
@@ -172,7 +172,9 @@ export async function handleCreateCheckout(request: Request, env: Env): Promise<
   }
 
   const liveCost = await liveSupplierCost(product);
-  const closedForCost = contributionGuardMessage(product, body.guests, liveCost);
+  const costReview = reviewCostGuard(product, body.guests, liveCost);
+  logCostGuardReview(product.id, costReview);
+  const closedForCost = costReview.message;
   if (closedForCost) {
     return jsonResponse({ ok: false, code: "CLOSED", message: closedForCost }, 409);
   }

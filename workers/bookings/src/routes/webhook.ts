@@ -16,6 +16,7 @@ import { createStripe } from "../stripe";
 import { StripeModeError } from "../stripe-guard";
 import {
   expectedSupplierCostCents,
+  supplierCostSnapshot,
   markStripeReconciliationPending,
   reconcileBookingStripeFinance,
 } from "../stripe-reconcile";
@@ -75,9 +76,10 @@ export async function handleStripeWebhook(request: Request, env: Env, ctx?: Exec
         const booking = await fulfillCheckoutSession(env, session);
         if (booking) {
           const product = findBookingProduct(booking.product_id);
-          const supplierCost =
-            booking.supplier_cost_cents ??
-            expectedSupplierCostCents(booking, product?.expectedSupplierCostPerPayingGuestCents);
+          const supplierCost = supplierCostSnapshot(
+            booking.supplier_cost_cents,
+            expectedSupplierCostCents(booking, product?.expectedSupplierCostPerPayingGuestCents),
+          );
           await markStripeReconciliationPending(env, booking.booking_reference, supplierCost);
           const fresh = (await getBookingByReference(env, booking.booking_reference)) ?? booking;
           await reconcileBookingStripeFinance(env, fresh, { supplierCostCents: supplierCost });

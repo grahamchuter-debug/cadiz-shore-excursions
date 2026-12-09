@@ -44,6 +44,18 @@ export function contributionAfterFees(input: {
   return input.netCents - input.supplierCostCents;
 }
 
+/**
+ * A reservation keeps the supplier cost written at checkout.
+ * A later catalogue or live price is used only when the row has no snapshot.
+ */
+export function supplierCostSnapshot(
+  storedCents: number | null | undefined,
+  catalogueFallbackCents: number | null,
+): number | null {
+  if (storedCents != null && Number.isFinite(storedCents)) return storedCents;
+  return catalogueFallbackCents;
+}
+
 export function expectedSupplierCostCents(booking: Pick<BookingRow, "adults" | "children" | "guest_count" | "product_id">, perPayingGuestCents: number | null | undefined): number | null {
   if (perPayingGuestCents == null || !Number.isFinite(perPayingGuestCents)) return null;
   // Paying guests for flat/adult-priced products: adults + children when children are charged.
